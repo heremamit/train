@@ -10,6 +10,8 @@
 4. Read the signal number. At the junction the three tracks have red, blue and green signs. Listen for the requested track or read the prompt. Tap its sign above the rails or pick the matching button below. Your train follows that branch until the tracks rejoin.
 5. Count passengers and pick the total. Tap each person to mark them as you count. A wrong answer keeps the question open for another try. Finish all three legs to reach Summit. In daylight the headlights start off, so remember to switch them on when the game warns you about the summit tunnel.
 
+**Mountain mode:** pick **Route · Mountain** in the depot (or in Settings) for a steeper ride. The track climbs about 60 m past Eagle Ledge and Glacier Gorge to Summit Peak, with a rock wall on one side, a long drop on the other, a tall viaduct over a river gorge and snowy peaks. Trains slow down a little on the steepest grades.
+
 While driving, the buttons on the left switch the headlights, ring the bell, change between day, sunset and night, and turn snow on or off.
 
 **Settings** lets you practice a specific number range or advance automatically from 1–3 to 4–6 and 7–9 as you earn tickets. **Tracks** switches the junction question between *Match a number*, *Match a colour* and *Free choice*. You can also set the time of day and snow there. Settings also links to the [classic train and flight game](numbers.html), which keeps its own progress.
@@ -34,7 +36,7 @@ Tap **Walk** before leaving the platform or while driving. Drag to look around a
 ## Project files
 
 - `game.js` handles driving, number activities, speech, sound effects and saved tickets.
-- `world.js` builds the railway, junctions, passengers, animals, scenery, time of day, snow and cameras.
+- `world.js` builds the valley and mountain railways, junctions, passengers, animals, scenery, time of day, snow and cameras. `yAt(s)` gives the track height, which is always 0 on the valley route.
 - `trains.js` defines the fleet and builds the additional engines. `cab.js` builds the walkable cab and its controls.
 - `assets/express.png` is the original project artwork. [Scenery notes](assets/scenery.md) list the generated textures and prompts.
 - Run `node tools/offline.mjs` after changing any scenery texture to update the local-file fallback. A web server loads the WebP files directly.

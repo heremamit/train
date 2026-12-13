@@ -1,8 +1,10 @@
 (() => {
   const $=selector=>document.querySelector(selector);
-  const names=['Pine Valley','Lakeview','High Pass','Summit'], length=300;
+  const routes={valley:['Pine Valley','Lakeview','High Pass','Summit'],mountain:['Pine Valley','Eagle Ledge','Glacier Gorge','Summit Peak']};
+  const length=300;
+  let names=routes.valley;
   const key='alpineRailway.v1';
-  const settings={tickets:[],sound:true,speech:true,range:0,train:0,trackMode:'number',coaches:3,time:0,snow:false};
+  const settings={tickets:[],sound:true,speech:true,range:0,train:0,trackMode:'number',coaches:3,time:0,snow:false,route:'valley'};
   try { Object.assign(settings,JSON.parse(localStorage.getItem(key))); } catch {}
   // Older saves stored a single free-choice switch for the junction.
   if('freeTracks' in settings){if(settings.freeTracks)settings.trackMode='free';delete settings.freeTracks}
@@ -186,16 +188,17 @@
     $('#again').onclick=start;
   };
   $('#help').onclick=()=>{
-    dialog('How to play','<p>Pick a train and how many coaches to pull, then find its platform number.</p><p>Read the signal, then tap the track number or colour you hear to switch rails. If an animal is on the line, toot the horn!</p><p>Turn on the lights before the tunnel. Try day, sunset, night and snow with the buttons on the left.</p><p>At the station, count passengers and choose the total to earn a ticket.</p>'+action('again','Start ride',true));
+    dialog('How to play','<p>Pick a train and how many coaches to pull, then find its platform number.</p><p>Read the signal, then tap the track number or colour you hear to switch rails. If an animal is on the line, toot the horn!</p><p>Pick Mountain in the depot to climb steep tracks over a deep gorge. Turn on the lights before the tunnel. Try day, sunset, night and snow with the buttons on the left.</p><p>At the station, count passengers and choose the total to earn a ticket.</p>'+action('again','Start ride',true));
     $('#again').onclick=start;
   };
   $('#settings').onclick=()=>{
     dialog('Settings','<p>Numbers to practice</p><div id="ranges"></div>'+action('voice','')+action('tracks','')+
-      action('timeOfDay','')+action('snowfall','')+
+      action('route','')+action('timeOfDay','')+action('snowfall','')+
       action('done','Done',true)+'<a href="numbers.html">Classic number trains and planes ↗</a>');
     function show(){
       $('#tracks').textContent='Tracks · '+{number:'Match a number',colour:'Match a colour',free:'Free choice'}[settings.trackMode];
       $('#timeOfDay').textContent='Time · '+times[settings.time];
+      $('#route').textContent='Route · '+(settings.route==='mountain'?'Mountain':'Valley');
       $('#snowfall').textContent='Snow '+(settings.snow?'on':'off');
       $('#voice').textContent='Spoken prompts '+(settings.speech?'on':'off');
       $('#ranges').replaceChildren();
@@ -208,6 +211,7 @@
     $('#tracks').onclick=()=>{
       settings.trackMode=trackModes[(trackModes.indexOf(settings.trackMode)+1)%3];persist();show();
     };
+    $('#route').onclick=()=>{settings.route=settings.route==='mountain'?'valley':'mountain';persist();show()};
     $('#timeOfDay').onclick=()=>{settings.time=(settings.time+1)%3;persist();weather();show()};
     $('#snowfall').onclick=()=>{settings.snow=!settings.snow;persist();weather();show()};
     $('#voice').onclick=()=>{settings.speech=!settings.speech;persist();show()};
@@ -232,14 +236,8 @@
     close();initSound();
     if(window.offlineReady)await window.offlineReady;
     if(playing())return;
-    if(!world){
-      try{world=alpineWorld($('#viewport'),names,length)}
-      catch(e){
-        console.error(e);
-        dialog('Train unavailable','<p>The 3D ride needs WebGL. Try a browser with hardware acceleration.</p><a href="numbers.html">Classic number game ↗</a>');
-        return;
-      }
-    }
+    if((!world||world.route!==settings.route)&&!buildWorld())return;
+    markRoute();
     state.train=trains[settings.train]?settings.train:0;
     state.lights=settings.time!==0;state.view=0;state.s=-89;state.leg=0;state.n=1;state.speed=0;
     state.lane=null;state.walking=false;state.cleared=false;state.animal=null;state.tunnelHint=false;
@@ -250,6 +248,30 @@
     phase('depot');selectTrain(state.train);
     last=performance.now();frame=requestAnimationFrame(loop);
   }
+  // The valley and mountain routes are separate scenes. Switching builds the other one.
+  function buildWorld(){
+    if(!routes[settings.route])settings.route='valley';
+    names=routes[settings.route];
+    try{
+      world?.dispose();world=null;
+      world=alpineWorld($('#viewport'),names,length,settings.route);
+    }catch(e){
+      console.error(e);
+      dialog('Train unavailable','<p>The 3D ride needs WebGL. Try a browser with hardware acceleration.</p><a href="numbers.html">Classic number game ↗</a>');
+      return false;
+    }
+    weather();markRoute();
+    return true;
+  }
+  function markRoute(){
+    document.querySelectorAll('[data-route]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.route===settings.route));
+  }
+  document.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>{
+    if(settings.route===b.dataset.route)return;
+    settings.route=b.dataset.route;persist();
+    buildWorld();note(settings.route==='mountain'?330:523,.18,.07);
+    say(settings.route==='mountain'?'Mountain mode! The train will climb up high.':'Valley ride!');
+  });
   function selectTrain(index){
     state.train=(index+trains.length)%trains.length;
     $('#engineName').textContent=train().name;
@@ -524,7 +546,7 @@
   function move(){
     state.view=chosenView;phase('move');power(2);
     const clear=state.animal?.leg===state.leg&&state.animal.gone&&!state.cleared;
-    notice(state.lane!=null?'Next stop · '+names[state.leg+1]:state.cleared?'Junction ahead':clear?'The line is clear!':'Off we go!',1.7);
+    notice(state.lane!=null?'Next stop · '+names[state.leg+1]:state.cleared?'Junction ahead':clear?'The line is clear!':settings.route==='mountain'?'Up the mountain we go!':'Off we go!',1.7);
   }
   function award(){
     if(!settings.tickets.includes(state.n))settings.tickets.push(state.n);
@@ -573,7 +595,9 @@
       notice('Tunnel ahead! Turn on the lights',3);say('A tunnel is coming. Turn on the lights!');
     }
     const remaining=target-state.s;
-    const desired=Math.min([0,8,train().speed/3.6][state.power],Math.sqrt(2*3.5*remaining));
+    // Steep mountain grades slow the train a little, like a real climb.
+    const climb=1-Math.min(.35,Math.max(0,world.grade(state.s))*2.5);
+    const desired=Math.min([0,8,train().speed/3.6*climb][state.power],Math.sqrt(2*3.5*remaining));
     const v=state.speed+Math.max(-4.5*dt,Math.min(3.1*dt,desired-state.speed));
     const prev=state.s;
     state.s=world.advance(prev,(state.speed+v)*.5*dt,state.lane);

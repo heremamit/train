@@ -230,10 +230,12 @@ body.playing #settings{display:none}
 }
 
 /* Coach picker, coloured junction tracks, animal stop and attention pulses */
-#coaches{display:flex;align-items:center;gap:8px;background:#0c2137e6;border:2px solid #ffffff42;border-radius:18px;padding:5px 6px 5px 16px}
-#coaches span{font-size:clamp(14px,1.2vw,18px);margin-right:4px}
+#options{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#coaches,#routes{display:flex;align-items:center;gap:8px;background:#0c2137e6;border:2px solid #ffffff42;border-radius:18px;padding:5px 6px 5px 16px}
+#coaches span,#routes span{font-size:clamp(14px,1.2vw,18px);margin-right:4px}
 #coaches button{width:46px;height:40px;border-radius:12px;background:#213e58;font-size:22px}
-#coaches [aria-pressed=true]{background:var(--gold);color:var(--night)}
+#routes button{height:40px;border-radius:12px;background:#213e58;font-size:17px;padding:0 14px}
+#coaches [aria-pressed=true],#routes [aria-pressed=true]{background:var(--gold);color:var(--night)}
 .junction #choices .lane0{background:#e8463c;color:#fff;box-shadow:0 6px #a3261d,0 10px 25px #03111e66}
 .junction #choices .lane1{background:#2f80e6;color:#fff;box-shadow:0 6px #1b52a0,0 10px 25px #03111e66}
 .junction #choices .lane2{background:#26a955;color:#fff;box-shadow:0 6px #157036,0 10px 25px #03111e66}
@@ -247,13 +249,15 @@ body.playing #settings{display:none}
 @media(prefers-reduced-motion:reduce){.nudge,#shoo{animation:none}}
 @media(max-width:800px),(max-height:600px){
  #coaches button{width:38px;height:32px;font-size:17px}
+ #routes button{height:32px;font-size:14px;padding:0 10px}
  #fleet button{white-space:normal}
 }
 @media(max-height:600px) and (orientation:landscape){
  #fleet{grid-template-columns:repeat(6,1fr)}
- #coaches{padding:3px 4px 3px 10px}
+ #coaches,#routes{padding:3px 4px 3px 10px}
+ #options{flex-wrap:nowrap;gap:6px}
 }
 @media(max-height:600px) and (orientation:landscape){
  #fleet{grid-row:2/span 2}
- #coaches,#driveTrain{grid-column:2}
+ #options,#driveTrain{grid-column:2}
 }

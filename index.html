@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0c2235">
 <title>Number Express • Alpine Railway</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 <script>
   // Chrome blocks local image files as WebGL textures when opened directly from Finder.
   if(location.protocol==='file:'){
@@ -17,10 +17,10 @@
   }
 </script>
 <script defer src="assets/three-kit.js"></script>
-<script defer src="trains.js?v=6"></script>
-<script defer src="cab.js?v=6"></script>
-<script defer src="world.js?v=6"></script>
-<script defer src="game.js?v=6"></script>
+<script defer src="trains.js?v=7"></script>
+<script defer src="cab.js?v=7"></script>
+<script defer src="world.js?v=7"></script>
+<script defer src="game.js?v=7"></script>
 </head>
 <body>
 <svg aria-hidden="true" style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg">
@@ -85,7 +85,10 @@
         <button class="round" id="following" aria-label="Next train"><svg><use href="#chevron"/></svg></button>
       </div>
       <div id="fleet"></div>
-      <div id="coaches" role="group" aria-label="How many coaches"><span>Coaches</span><button data-coaches="1">1</button><button data-coaches="2">2</button><button data-coaches="3">3</button></div>
+      <div id="options">
+        <div id="coaches" role="group" aria-label="How many coaches"><span>Coaches</span><button data-coaches="1">1</button><button data-coaches="2">2</button><button data-coaches="3">3</button></div>
+        <div id="routes" role="group" aria-label="Route"><span>Route</span><button data-route="valley">Valley</button><button data-route="mountain">Mountain</button></div>
+      </div>
       <button id="driveTrain" class="primary"><svg><use href="#play"/></svg>Drive this train</button>
     </div>
   </section>
