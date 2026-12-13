@@ -8,7 +8,7 @@
 2. Match the platform number to depart. Try Go, Slow and Brake. The train automatically stops at signals, junctions and stations.
 3. On one of the first two legs a cow or a flock of sheep stands on the line. Toot the horn to send them back to the meadow.
 4. Read the signal number. At the junction the three tracks have red, blue and green signs. Listen for the requested track or read the prompt. Tap its sign above the rails or pick the matching button below. Your train follows that branch until the tracks rejoin.
-5. Count passengers and pick the total. Tap each person to mark them as you count. A wrong answer keeps the question open for another try. Finish all three legs to reach Summit. In daylight the headlights start off, so remember to switch them on when the game warns you about the summit tunnel.
+5. Count passengers and pick the total. People, dogs, cats, bunnies, penguins and a panda wait on the platform, and every one counts. Tap each passenger to mark them as you count. A wrong answer keeps the question open for another try. Finish all three legs to reach Summit. In daylight the headlights start off, so remember to switch them on when the game warns you about the summit tunnel.
 
 **Mountain mode:** pick **Route · Mountain** in the depot (or in Settings) for a steeper ride. The track climbs about 60 m past Eagle Ledge and Glacier Gorge to Summit Peak, with a rock wall on one side, a long drop on the other, a tall viaduct over a river gorge and snowy peaks. Trains slow down a little on the steepest grades.
 

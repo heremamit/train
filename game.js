@@ -188,7 +188,7 @@
     $('#again').onclick=start;
   };
   $('#help').onclick=()=>{
-    dialog('How to play','<p>Pick a train and how many coaches to pull, then find its platform number.</p><p>Read the signal, then tap the track number or colour you hear to switch rails. If an animal is on the line, toot the horn!</p><p>Pick Mountain in the depot to climb steep tracks over a deep gorge. Turn on the lights before the tunnel. Try day, sunset, night and snow with the buttons on the left.</p><p>At the station, count passengers and choose the total to earn a ticket.</p>'+action('again','Start ride',true));
+    dialog('How to play','<p>Pick a train and how many coaches to pull, then find its platform number.</p><p>Read the signal, then tap the track number or colour you hear to switch rails. If an animal is on the line, toot the horn!</p><p>Pick Mountain in the depot to climb steep tracks over a deep gorge. Turn on the lights before the tunnel. Try day, sunset, night and snow with the buttons on the left.</p><p>At the station, count every passenger, people and animals, and choose the total to earn a ticket.</p>'+action('again','Start ride',true));
     $('#again').onclick=start;
   };
   $('#settings').onclick=()=>{
@@ -457,7 +457,7 @@
     if(state.phase==='animal')say(state.animal.kind==='cow'?'Moo! A cow is on the track. Toot the horn!':'Baa! Sheep are on the track. Toot the horn!');
     if(state.phase==='platform')say('Find platform '+state.n+' to start your train.');
     if(state.phase==='signal')say('What number is on the yellow signal?');
-    if(state.phase==='count')say('How many passengers? Tap each person to count.');
+    if(state.phase==='count')say('How many passengers? Animals count too! Tap each one to count.');
   }
   $('#repeat').onclick=repeat;
   function ask(name){
@@ -486,7 +486,7 @@
       }
       button.onclick=()=>answer(i);choices.append(button);
     }
-    if(name==='count')$('#instruction').textContent='Tap people to count';
+    if(name==='count')$('#instruction').textContent='Tap passengers to count';
     repeat();
   }
   const answerNumber=()=>state.phase==='signal'?state.signal:state.phase==='track'?state.track:state.n;
@@ -496,7 +496,7 @@
     if(n!==answerNumber()&&!(settings.trackMode==='free'&&state.phase==='track')){
       if(state.phase==='count'){
         state.marked.clear();
-        $('#instruction').textContent='Tap people to count';
+        $('#instruction').textContent='Tap passengers to count';
       }
       note(330,.24,.09);
       const hint=state.phase==='track'&&settings.trackMode==='colour'?' Find the '+colours[trackOrder[state.leg]]+' track.':'';
