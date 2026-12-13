@@ -4,16 +4,21 @@
 
 ## Recorded letters
 
-All letters except ऋ, त्र and श्र are cut from two recordings by Spundun on Wikimedia Commons. Both are licensed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+46 letters come from "Pronouncing the Hindi Alphabet" by Mansi Bajaj, part of [Hindi at the University of Texas at Austin](https://hindi.la.utexas.edu/resources/pronouncing-the-hindi-alphabet/). The site's resources are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Each row recording says its letters slowly and then again quickly. The game uses the slow reading, cut into one clip per letter with the volume evened out.
 
-- [Hi-main-vowels.ogg](https://commons.wikimedia.org/wiki/File:Hi-main-vowels.ogg): अ आ इ ई उ ऊ ए ऐ ओ औ अं अः
-- [Hi-main-consonants.ogg](https://commons.wikimedia.org/wiki/File:Hi-main-consonants.ogg): क through ह, plus क्ष and ज्ञ
+| Recording | Letters |
+| --- | --- |
+| Vowels_Row1.mp3 | अ आ इ ई उ ऊ ऋ |
+| Vowels_Row2and3.mp3 | ए ऐ ओ औ अं अः |
+| Consonants_Row1.mp3 to Consonants_Row5.mp3 | क through म |
+| Consonants_Semivowels.mp3 | य र ल व |
+| Sibilants.mp3 | श ष स ह |
 
-The consonant recording says स before श. The clips are reordered to श, ष, स to follow the alphabet. Its ड़/ळ letter isn't used in the game.
+क्ष and ज्ञ aren't in those recordings. They are cut from [Hi-main-consonants.ogg](https://commons.wikimedia.org/wiki/File:Hi-main-consonants.ogg) by Spundun on Wikimedia Commons, licensed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
 
 ## Synthesized clips
 
-The ऋ, त्र and श्र letters and the ten instructions were made with a Hindi text-to-speech voice:
+No free recording of त्र or श्र was found, so those two letters and the ten instructions were made with a Hindi text-to-speech voice:
 
 | Clip | Text |
 | --- | --- |
@@ -30,7 +35,7 @@ The ऋ, त्र and श्र letters and the ten instructions were made with
 
 ## License
 
-hindi.mp3 is derived from the recordings above. It is shared under the same [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) license, with credit to Spundun.
+hindi.mp3 combines the recordings above. It is shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), with credit to Mansi Bajaj and the University of Texas at Austin, and to Spundun.
 
 ## Updating
 
