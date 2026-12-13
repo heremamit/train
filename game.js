@@ -17,8 +17,7 @@
   const subjects={
     numbers:{title:'Number',unit:'numbers',items:[1,2,3,4,5,6,7,8,9]},
     english:{title:'ABCD',unit:'English letters',items:Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ')},
-    hindi:{title:'हिन्दी',unit:'Hindi letters',items:
-      'अ आ इ ई उ ऊ ऋ ए ऐ ओ औ अं अः क ख ग घ ङ च छ ज झ ञ ट ठ ड ढ ण त थ द ध न प फ ब भ म य र ल व श ष स ह क्ष त्र ज्ञ श्र'.split(' ')}
+    hindi:{title:'हिन्दी',unit:'Hindi letters',items:Object.keys(hindiLetters)}
   };
   const flying=()=>settings.ride==='flight';
   const fleet=()=>flying()?aircraft:trains;
@@ -224,12 +223,20 @@
     note(880,.1,.05);notice(settings.snow?'Let it snow!':'Snow stopped',1.3);
   }
   const chime=()=>[659,830,988].forEach((hz,i)=>note(hz,.45,.12,i*.13));
-  function quiet(){window.speechSynthesis?.cancel()}
+  let hindiVoice;
+  function quiet(){
+    hindiVoice?.stop();
+    window.speechSynthesis?.cancel();
+  }
+  function sayHindi(prompt,letter){
+    if(!settings.sound||!settings.speech)return;
+    quiet();hindiVoice?.play(prompt,letter);
+  }
   function say(text){
     if(!settings.sound||!settings.speech||!window.speechSynthesis)return;
     quiet();
     const u=new SpeechSynthesisUtterance(text);
-    u.lang=/[\u0900-\u097f]/.test(text)?'hi-IN':'en-US';u.rate=.86;
+    u.lang='en-US';u.rate=.86;
     window.speechSynthesis.speak(u);
   }
   function updateSound(){
@@ -313,7 +320,10 @@
   async function start(){
     close();initSound();
     if(window.offlineReady)await window.offlineReady;
-    if(hindi())await document.fonts.load('800 138px Devanagari','अ').catch(()=>{});
+    if(hindi()){
+      hindiVoice??=createHindiVoice(ctx,master);
+      await document.fonts.load('800 138px Devanagari','अ').catch(()=>{});
+    }
     if(playing())return;
     if((!world||world.route!==settings.route||!!world.flying!==flying())&&!buildWorld())return;
     markRoute();
@@ -564,20 +574,24 @@
   $('#view').onclick=switchView;
   function repeat(){
     if(state.walking)return;
-    if(flying()){
-      if(state.phase==='platform')return say(hindi()?'गेट '+state.target+' ढूँढो।':'Find gate '+state.target+' for takeoff.');
-      if(state.phase==='signal')return say(hindi()?'आसमान में कौन सा अक्षर है?':'Match the '+(letters()?'letter':'number')+' in the sky.');
-      if(state.phase==='track')return say({free:'Choose any runway!',colour:'Choose the '+colours[trackOrder[state.leg]]+' runway!',
-        number:hindi()?'रनवे '+state.track+' चुनो।':'Choose runway '+state.track+'!'}[settings.trackMode]);
+    const fly=flying(),mode=settings.trackMode;
+    if(hindi()){
+      if(state.phase==='platform')return sayHindi(fly?'gate':'platform',state.target);
+      if(state.phase==='signal')return sayHindi(fly?'sky':'signal');
+      if(state.phase==='track'&&mode==='number')return sayHindi(fly?'runway':'track',state.track);
+      if(state.phase==='count')return sayHindi('rider',state.target);
     }
-    if(state.phase==='track')say({free:'Choose any track!',
-      number:hindi()?'पटरी पर '+state.track+' चुनो।':'Choose track '+(letters()?'letter ':'number ')+state.track+'!',
-      colour:'Choose the '+colours[trackOrder[state.leg]]+' track!'}[settings.trackMode]);
+    if(state.phase==='track'){
+      const path=fly?'runway':'track';
+      return say({free:'Choose any '+path+'!',
+        number:'Choose '+path+' '+(!fly&&letters()?'letter ':'')+state.track+'!',
+        colour:'Choose the '+colours[trackOrder[state.leg]]+' '+path+'!'}[mode]);
+    }
     if(state.phase==='animal')say(state.animal.kind==='cow'?'Moo! A cow is on the track. Toot the horn!':'Baa! Sheep are on the track. Toot the horn!');
-    if(state.phase==='platform')say(hindi()?'प्लैटफ़ॉर्म पर '+state.target+' ढूँढो।':'Find platform '+state.target+' to start your train.');
-    if(state.phase==='signal')say(hindi()?'पीले सिग्नल पर कौन सा अक्षर है?':'What '+(letters()?'letter':'number')+' is on the yellow signal?');
+    if(state.phase==='platform')say(fly?'Find gate '+state.target+' for takeoff.':'Find platform '+state.target+' to start your train.');
+    if(state.phase==='signal')say(fly?'Match the '+(letters()?'letter':'number')+' in the sky.':'What '+(letters()?'letter':'number')+' is on the yellow signal?');
     if(state.phase==='count')say(!letters()?'How many passengers? Animals count too! Tap each one to count.':
-      hindi()?'किस यात्री के पास '+state.target+' है?':'Find the passenger with the letter '+state.target+'.');
+      'Find the passenger with the letter '+state.target+'.');
   }
   $('#repeat').onclick=repeat;
   function ask(name){
@@ -624,7 +638,7 @@
       }
       note(330,.24,.09);
       notice('Try again!',2);
-      say(hindi()?'फिर से कोशिश करो।':'Try again!');
+      if(hindi())sayHindi('retry');else say('Try again!');
       return;
     }
     chime();
@@ -636,15 +650,17 @@
       const colour=colours[state.lane+1];
       if(flying()){
         notice('Runway '+item+'!',1.2);
-        say(hindi()?'सही रनवे। '+item+'।':'Runway '+item+'!');return;
+        if(hindi())sayHindi('correct',item);else say('Runway '+item+'!');
+        return;
       }
       notice((settings.trackMode==='colour'?colour[0].toUpperCase()+colour.slice(1)+' track ':'Track ')+item+'!',1.2);
-      say(settings.trackMode==='colour'?'The '+colour+' track!':hindi()?'सही पटरी। '+item+'।':'Track '+item+'!');
+      if(hindi())sayHindi('correct',item);
+      else say(settings.trackMode==='colour'?'The '+colour+' track!':'Track '+item+'!');
     }else if(state.phase==='count'){
       phase('boarding');air(.9,.18,1350);
       if(letters()){
         notice(item+' · All aboard!',2);
-        say(hindi()?'बिल्कुल सही। '+item+'।':'Yes! '+item+'! All aboard!');
+        if(hindi())sayHindi('correct',item);else say('Yes! '+item+'! All aboard!');
       }else{
         const total=item+(item===1?' passenger':' passengers');
         notice(total+' aboard!',1.85+item*.32);say(total+'! All aboard!');
@@ -655,7 +671,7 @@
       phase(signal?'green':'depart');
       $('#challenge').hidden=false;b.classList.add('correct');
       notice(flying()?(signal?'Clear skies!':'Ready for takeoff!'):signal?'Green light!':'All aboard!',1.15);
-      say(hindi()?'सही है। '+item+'।':'Yes! '+(letters()?'Letter ':'Number ')+item+'!');
+      if(hindi())sayHindi('correct',item);else say('Yes! '+(letters()?'Letter ':'Number ')+item+'!');
     }
   }
   function countPassenger(e){
@@ -694,7 +710,9 @@
     const final=state.leg===route.length-1;
     dialog(final?(flying()?'Flight complete!':'Summit reached!'):'Ticket earned!',grid(final?route:[state.target])+score()+
       action('next',final?(flying()?'Fly again':'Ride again'):flying()?'Next gate':'Next platform',true)+action('exit','Main menu'),true);
-    chime();say(final?(flying()?'Flight complete!':'You made it to the summit!'):hindi()?'तुम्हें '+state.target+' का टिकट मिला।':
+    chime();
+    if(hindi())sayHindi('ticket',state.target);
+    else say(final?(flying()?'Flight complete!':'You made it to the summit!'):
       'You earned ticket '+(letters()?'':'number ')+state.target+'!');
     $('#next').onclick=()=>{
       if(final){home();start();return}

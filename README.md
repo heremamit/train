@@ -8,7 +8,7 @@ Pick **Numbers**, **English** or **हिन्दी** on the home screen. You 
 
 - **Numbers** covers 1–9 and ends each leg with passenger counting.
 - **English** covers A–Z. Match the letter on the platform, signal and track signs. At the station, tap the passenger carrying the requested letter or pick the matching button.
-- **हिन्दी** uses the same matching game with 50 Devanagari letters and combinations, including क्ष, त्र, ज्ञ and श्र. The game includes Noto Sans Devanagari for offline use. Spoken Hindi questions use the browser’s Hindi voice when available.
+- **हिन्दी** uses the same matching game with 50 Devanagari letters and combinations, including क्ष, त्र, ज्ञ and श्र. The game includes Noto Sans Devanagari for offline use. Each Hindi letter and question is played from recorded audio, so it works without a Hindi voice installed. Tap the repeat button to hear the letter again. See [Hindi audio](assets/hindi.md) for sources and credits.
 
 In **Settings**, choose a group of three or leave **Auto** selected to practice uncollected tickets first. The last group overlaps the preceding one so every question has three choices.
 
@@ -58,7 +58,8 @@ Tap **Walk** before leaving the platform or while driving. Drag to look around a
 - `scenery.js` builds reflective paint and glass, moving lake reflections, terrain materials, the Alpine Express fittings and shared running gear.
 - `world.js` builds the valley and mountain railways, junctions, passengers, animals, scenery, time of day, snow and cameras. `yAt(s)` gives the track height, which is always 0 on the valley route.
 - `flight.js` builds the aircraft, cockpit, airfields and flight paths. [Flight menu artwork](assets/flight.webp) appears on the home screen.
+- `hindi.js` lists the Hindi letters and plays their clips from `assets/hindi.mp3`.
 - `trains.js` defines the fleet and builds the additional engines. `cab.js` builds the walkable cab and its controls.
 - `assets/express.png` is the original project artwork. [Scenery notes](assets/scenery.md) list the generated textures and prompts.
-- Run `node tools/offline.mjs` after changing any scenery texture to update the local-file fallback. A web server loads the WebP files directly.
+- Run `node tools/offline.mjs` after changing any scenery texture or the Hindi audio to update the local-file fallback. A web server loads the original files directly.
 - The included Three.js bundle uses Three.js 0.160.0. To rebuild, install three@0.160.0 and esbuild in a development environment and run `npx esbuild tools/three-kit.mjs --bundle --minify --outfile=assets/three-kit.js`. Runtime installation is unnecessary.
