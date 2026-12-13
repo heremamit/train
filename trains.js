@@ -1,19 +1,19 @@
 // Top speeds in km/h. The coach coupling positions stay the same for every engine.
 // model picks the body builder below, horn picks the sound and coaches optionally paints each coach.
 const trains = [
-  {name:'Alpine Express',type:'Electric',model:'electric',icon:'electric',color:0xd72024,trim:0xfff1d6,speed:300,tone:246,horn:'horn'},
-  {name:'Pine Valley Flyer',type:'Steam',model:'steam',icon:'steam',color:0x136047,trim:0xffbd47,speed:200,tone:493,horn:'whistle',plate:'02'},
+  {name:'Alpine Express',type:'Electric',model:'electric',icon:'electric',color:0xd72024,trim:0xfff1d6,speed:450,tone:246,horn:'horn'},
+  {name:'Pine Valley Flyer',type:'Steam',model:'steam',icon:'steam',color:0x136047,trim:0xffbd47,speed:450,tone:493,horn:'whistle',plate:'02'},
   {name:'Glacier Arrow',type:'Bullet',model:'bullet',icon:'bullet',color:0xe4eef6,trim:0x176add,speed:450,tone:370,horn:'horn'},
-  {name:'Canyon Chief',type:'Diesel',model:'diesel',icon:'diesel',color:0x1f7a3a,trim:0xffc93c,speed:230,tone:174,horn:'horn'},
-  {name:'Midnight Metro',type:'Metro',model:'metro',icon:'metro',color:0x1455a6,trim:0x83eaff,speed:165,tone:311,horn:'horn'},
-  {name:'Golden Belle',type:'Tram',model:'tram',icon:'tram',color:0xffba24,trim:0x832d18,speed:115,tone:659,horn:'bell'},
-  {name:'Snow Bear',type:'Snowplow',model:'plough',icon:'plough',color:0xffc61a,trim:0x1d232a,speed:150,tone:196,horn:'horn'},
+  {name:'Canyon Chief',type:'Diesel',model:'diesel',icon:'diesel',color:0x1f7a3a,trim:0xffc93c,speed:450,tone:174,horn:'horn'},
+  {name:'Midnight Metro',type:'Metro',model:'metro',icon:'metro',color:0x1455a6,trim:0x83eaff,speed:450,tone:311,horn:'horn'},
+  {name:'Golden Belle',type:'Tram',model:'tram',icon:'tram',color:0xffba24,trim:0x832d18,speed:450,tone:659,horn:'bell'},
+  {name:'Snow Bear',type:'Snowplow',model:'plough',icon:'plough',color:0xffc61a,trim:0x1d232a,speed:450,tone:196,horn:'horn'},
   {name:'Comet Glide',type:'Maglev',model:'maglev',icon:'maglev',color:0xf3f5fb,trim:0x8a4dff,speed:600,tone:523,horn:'chime'},
-  {name:'Rescue Ranger',type:'Rescue',model:'rescue',icon:'rescue',color:0xe3261d,trim:0xffffff,speed:320,tone:620,horn:'siren'},
-  {name:'Summit Goat',type:'Cog rail',model:'rack',icon:'rack',color:0x2f9e4a,trim:0xfff3d2,speed:100,tone:220,horn:'horn'},
-  {name:'Rainbow Puffer',type:'Toy',model:'steam',icon:'toy',color:0x8a3fd9,trim:0xffd43b,speed:140,tone:587,horn:'whistle',plate:'11',
+  {name:'Rescue Ranger',type:'Rescue',model:'rescue',icon:'rescue',color:0xe3261d,trim:0xffffff,speed:450,tone:620,horn:'siren'},
+  {name:'Summit Goat',type:'Cog rail',model:'rack',icon:'rack',color:0x2f9e4a,trim:0xfff3d2,speed:450,tone:220,horn:'horn'},
+  {name:'Rainbow Puffer',type:'Toy',model:'steam',icon:'toy',color:0x8a3fd9,trim:0xffd43b,speed:450,tone:587,horn:'whistle',plate:'11',
     coaches:[0xff4b4b,0xffa81c,0x2fbf71]},
-  {name:'Sky Double',type:'Double-deck',model:'double',icon:'double',color:0x0f8f9a,trim:0xfff08a,speed:260,tone:277,horn:'horn'}
+  {name:'Sky Double',type:'Double-deck',model:'double',icon:'double',color:0x0f8f9a,trim:0xfff08a,speed:450,tone:277,horn:'horn'}
 ];
 
 // Scale the speedometer to the selected train or plane.
