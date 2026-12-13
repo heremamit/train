@@ -38,7 +38,9 @@ function alpineWorld(host, names, length) {
   }
   function beam(g,m,a,b,w,d=w) {
     const start=new V(...a),stop=new V(...b),mid=start.clone().lerp(stop,.5);
-    const q=box(g,m,...mid,w,d,start.distanceTo(stop)); q.lookAt(stop); return q;
+    const q=box(g,m,...mid,w,d,start.distanceTo(stop));
+    q.quaternion.setFromUnitVectors(new V(0,0,1),stop.sub(start).normalize());
+    return q;
   }
   function draw(w,h,fn) {
     const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);
@@ -60,7 +62,8 @@ function alpineWorld(host, names, length) {
   sun.castShadow = true; sun.shadow.mapSize.set(2048,2048);
   Object.assign(sun.shadow.camera,{left:-32,right:32,top:32,bottom:-32,near:1,far:150});
   sun.shadow.normalBias=.023; sun.shadow.bias=-.00016;
-  scene.add(sun,sun.target,new T.HemisphereLight(0xe4f2ff,0x97866b,1.65));
+  const sky_light=new T.HemisphereLight(0xe4f2ff,0x97866b,1.65);
+  scene.add(sun,sun.target,sky_light);
 
   const iron=paint(0x414b52,{metalness:.32}), dark=paint(0x172128), rubber=paint(0x0f141a),
     cream=paint(0xfff3d7), steel=paint(0xa5acac,{metalness:.24}), yellow=paint(0xffbf1d),
@@ -85,7 +88,7 @@ function alpineWorld(host, names, length) {
     root.updateWorldMatrix(true,true);
     const inverse=root.matrixWorld.clone().invert(), types=new Map();
     root.traverse(o=>{
-      if(!o.isMesh || o.geometry!==cube) return;
+      if(!o.isMesh || o.geometry!==cube || o.parent.userData.moving) return;
       if(!types.has(o.material)) types.set(o.material,[]);
       types.get(o.material).push(o);
     });
@@ -96,23 +99,29 @@ function alpineWorld(host, names, length) {
       b.castShadow=b.receiveShadow=true;root.add(b);
     }
   }
-  const xAt = s => {
-    const local=s-length*Math.floor(s/length);
-    const t=max(0,min(1,(local-34)/(length-100)));
-    return sin(t*PI)**2 * (Math.floor(s/length)%2 ? -32 : 32);
+  // The same alignment drives the track mesh, rolling stock and all cameras.
+  // Each loop has a straight approach, turnout and a return to the main line.
+  const localAt=s=>s-length*Math.floor(s/length);
+  const spread=s=>7.6*smooth(localAt(s),153,182)*(1-smooth(localAt(s),207,241));
+  const xAt=(s,lane=0)=>{
+    const u=localAt(s), side=Math.floor(s/length)%2 ? -1 : 1;
+    const bend=s<0?0:side*27*smooth(u,30,120)*(1-smooth(u,184,242));
+    return bend+lane*spread(s);
   };
-  const yaw = s => -Math.atan((xAt(s+.5)-xAt(s-.5)));
-  function along(o,s,dx=0,y=0) {
-    const a=yaw(s);
-    o.position.set(xAt(s)+dx*cos(a),y,-s-dx*sin(a));o.rotation.y=a;return o;
+  const yaw=(s,lane=0)=>-Math.atan(xAt(s+.5,lane)-xAt(s-.5,lane));
+  function along(o,s,dx=0,y=0,lane=0) {
+    const a=yaw(s,lane);
+    o.position.set(xAt(s,lane)+dx*cos(a),y,-s-dx*sin(a));o.rotation.y=a;return o;
   }
   const lake = (s,x) => smooth(s,300,400)*(1-smooth(s,534,612))*smooth(x,-52,-2);
   const bridge = s=>smooth(s,394,425)*(1-smooth(s,505,535));
   const height=(s,x)=>{
+    if(s<0 && x>0 && x<48)return -.36;
     const d=abs(x), roll=sin(.079*s+x*.17)*.42+sin(.22*s-x*.23)*.24;
     const hills=pow(max(d-12,0),.82)*(.39+.22*cos(s*.038+x*.067)+.2*sin(x*.03+s*.013));
     const shore=max(lake(s,x)*smooth(d,4,18),bridge(s)*lake(s,x));
-    return -.36+smooth(d,3,12)*roll+hills*(1-shore)-shore*12;
+    const edge=spread(s)*1.6;
+    return -.36+smooth(d,3+edge,12+edge)*(roll+hills*(1-shore))-shore*12;
   };
   function strip(g,mat,lo,hi,step,cross,point) {
     const positions=[],uv=[],indices=[];
@@ -146,6 +155,22 @@ function alpineWorld(host, names, length) {
   const treePlane=new T.PlaneGeometry(1,1);treePlane.translate(0,.5,0);
   const treeTemp=new T.Object3D();
   const onTrack=(s,[x,y])=>[xAt(s)+x*cos(yaw(s)),y,-s-x*sin(yaw(s)),x/3,s/3];
+  function rails(parent,lo,hi,lane){
+    const pos=(s,[x,y])=>{
+      const a=yaw(s,lane);
+      return [xAt(s,lane)+x*cos(a),y+abs(lane)*.004,-s-x*sin(a),x/3,s/3];
+    };
+    strip(parent,ballast,lo,hi,1,[[-2.35,-.4],[-1.46,-.19],[1.46,-.19],[2.35,-.4]],pos);
+    for(const x of [-.75,.75]){
+      strip(parent,steel,lo,hi,1,[[x-.055,0],[x+.055,0]],pos);
+      strip(parent,iron,lo,hi,1,[[x-.041,-.14],[x-.041,-.01],[x+.041,-.01],[x+.041,-.14]],pos);
+    }
+    for(let s=lo;s<hi-.001;s+=2/3){
+      const tie=along(group(parent),s,0,.004*abs(lane),lane);
+      box(tie,ties,0,-.14,0,2.65,.13,.24);
+      for(const a of [-.75,.75])box(tie,iron,a,-.066,0,.35,.035,.2);
+    }
+  }
   const entrance=length*2+48,exit=length*2+116;
   const inTunnel=s=>s>=entrance && s<=exit;
   const tunnel=group(scene);
@@ -216,25 +241,18 @@ function alpineWorld(host, names, length) {
   const wp=water.geometry.attributes.position;
   for(let i=0;i<wp.count;i++)wp.setZ(i,rand()*.32);
   water.geometry.computeVertexNormals();
+  const catenary=group(scene);
   for(let lo=-162;lo<end+180;lo+=54){
     const chunk=group(scene),hi=lo+54;
     strip(chunk,ground,lo,hi,2,[-340,-190,-140,-100,-75,-58,-44,-34,-27,-21,-16,-12,-9,-7,-5,-3,0,3,5,7,9,12,16,21,27,34,44,58,75,100,140,190,340],
       (s,x)=>[xAt(s)+x,height(s,x),-s,x/7,s/7]);
-    strip(chunk,ballast,lo,hi,1,[[-2.35,-.4],[-1.46,-.19],[1.46,-.19],[2.35,-.4]],onTrack);
-    for(const x of [-.75,.75]){
-      strip(chunk,steel,lo,hi,1,[[x-.055,0],[x+.055,0]],onTrack);
-      strip(chunk,iron,lo,hi,1,[[x-.041,-.14],[x-.041,-.01],[x+.041,-.01],[x+.041,-.14]],onTrack);
-    }
-    for(let s=lo;s<hi;s+=.666666666667){
-      const tie=along(group(chunk),s);
-      box(tie,ties,0,-.14,0,2.65,.13,.24);
-      for(const a of [-.75,.75])box(tie,iron,a,-.066,0,.35,.035,.2);
-    }
+    rails(chunk,lo,hi,0);
     const trees=[];
     for(let i=0;i<167;i++){
       const s=lo+rand()*54,x=(i%2?1:-1)*(6+pow(rand(),1.55)*144);
       const y=height(s,x);
-      if(y<-3 || x>0 && x<11 || abs(x)<19 && names.some((_,j)=>abs(s-j*length+18)<48))continue;
+      if(y<-3 || abs(x)<spread(s)*1.6+6 || x>0 && x<11 || abs(x)<19 && names.some((_,j)=>abs(s-j*length+18)<48))continue;
+      if(s<0 && x>0 && x<53)continue;
       if(s>entrance-14 && s<exit+14 && abs(x)<25)continue;
       const h=min(1,abs(x)/15)*(7+rand()*13);
       trees.push([xAt(s)+x,y-.4,-s,h,.68+rand()*.48]);
@@ -251,7 +269,9 @@ function alpineWorld(host, names, length) {
     for(let s=lo+13;s<hi;s+=27){
       // Keep poles clear of the view from the station platform.
       const offset=names.findIndex((_,i)=>Math.abs(s-length*i-6)<8);
-      const pole=along(group(chunk),offset<0?s:offset*length+14);
+      const wide=localAt(s)>143 && localAt(s)<246;
+      const pole=along(group(catenary),offset<0?s:offset*length+14,wide?12:0);
+      if(wide)box(pole,iron,-6,6.05,0,16,.09,.12);
       box(pole,concrete,3.45,0,0,.55,.86,.55);
       box(pole,iron,3.45,3.2,0,.16,6.5,.18);
       box(pole,iron,1.63,6.05,0,4,.09,.12);
@@ -260,16 +280,17 @@ function alpineWorld(host, names, length) {
       for(const y of [5.42,6.08]){
         for(let j=0;j<3;j++){
           const a=s+j*9,b=a+9;
-          beam(chunk,dark,[xAt(a),y,-a],[xAt(b),y,-b],.028);
+          beam(catenary,dark,[xAt(a),y,-a],[xAt(b),y,-b],.028);
         }
       }
     }
     if(hi>382 && lo<544){
       for(let s=lo;s<hi;s+=2){
         const deck=along(group(chunk),s);
-        box(deck,concrete,0,-.78,0,6.25,.94,2.3);
+        const half=3+spread(s)*1.45;
+        box(deck,concrete,0,-.78,0,half*2+.25,.94,2.6);
         if(!(s%18))box(deck,concrete,0,-5.6,0,4,10,2);
-        for(const side of [-3,3]){
+        for(const side of [-half,half]){
           box(deck,iron,side,.26,0,.09,1.22,.09);
           for(const y of [.33,.84])box(deck,steel,side,y,0,.065,.07,2.15);
         }
@@ -287,7 +308,40 @@ function alpineWorld(host, names, length) {
     return flat(0xffffff,{map});
   }
   const numberSigns=Array.from({length:9},(_,i)=>label(i+1,1,1,'#ffcc31','#11283b'));
-  const stations=[],signals=[],buildings=[];
+  // Junction boards are red, blue and green so a child can match a colour or a number.
+  const laneColours=['#e8463c','#2f80e6','#26a955'],trackSigns=new Map();
+  function trackSign(n,lane){
+    const key=n+'/'+lane;
+    if(!trackSigns.has(key))trackSigns.set(key,label(n,1,1,laneColours[lane],'#ffffff'));
+    return trackSigns.get(key);
+  }
+  const stations=[],signals=[],buildings=[],junctions=[];
+  function junction(i){
+    const g=group(scene),start=i*length;
+    for(const lane of [-1,1]){
+      rails(g,start+153,start+241,lane);
+      for(let u=153;u<241;u+=4){
+        const a=start+u,b=a+4;
+        beam(catenary,dark,[xAt(a,lane),5.42,-a],[xAt(b,lane),5.42,-b],.028);
+      }
+    }
+    const gantry=along(group(g),start+182);
+    for(const x of [-11,11]){
+      box(gantry,iron,x,3.8,0,.3,8.5,.36);
+      box(gantry,concrete,x,.5,0,.74,1.65,.74);
+      for(let k=0;k<4;k++)box(gantry,yellow,x,1.7+.53*k,0,.34,.25,.39);
+    }
+    for(const y of [6.4,7.8])box(gantry,iron,0,y,0,22,.24,.37);
+    for(let k=-11;k<11;k+=2)beam(gantry,steel,[k,6.4,0],[k+2,7.8,0],.11);
+    const signs=[-1,0,1].map(lane=>{
+      const x=lane*7.6;
+      box(gantry,navy,x,7.24,.4,3.48,3.48,.48,.12);
+      const board=mesh(gantry,new T.PlaneGeometry(3.18,3.18),numberSigns[lane+1],x,7.24,.66,false);
+      const lamp=oval(gantry,flat(0xff3729),x+2.28,7.19,.53,.44,.44,.23);
+      return {board,lamp};
+    });
+    batch(g);junctions.push(signs);
+  }
   function house(g,x,y,z,scale){
     const home=group(g,x,y,z);home.scale.setScalar(scale);
     box(home,cream,0,2.5,0,8,5,6);
@@ -338,7 +392,8 @@ function alpineWorld(host, names, length) {
     stations.push(number);
     batch(shelter);batch(g);
     if(i===names.length-1)return;
-    const signal=along(group(scene),length*i+length*.5+14);
+    junction(i);
+    const signal=along(group(scene),length*i+134);
     for(const x of [-3,3]){
       box(signal,iron,x,3.4,0,.23,7.4,.23);
       box(signal,concrete,x,.1,0,.65,.95,.65);
@@ -348,9 +403,10 @@ function alpineWorld(host, names, length) {
     box(signal,navy,-2.65,3.95,.2,2.2,3.35,.35,.13);
     const sign=mesh(signal,new T.PlaneGeometry(2,2),numberSigns[0],-2.65,4.44,.4);
     const lamp=oval(signal,flat(0xff3322),-2.65,2.91,.4,.39,.39,.12);
-    signals.push({sign,lamp});
+    signals.push({signal,sign,lamp});
     batch(signal);
   });
+  batch(catenary);
   for(let k=0;k<22;k++){
     const s=rand()*end,x=(k%2?1:-1)*(20+rand()*35);
     if(height(s,x)<0 || (s>entrance-20 && s<exit+20))continue;
@@ -383,9 +439,13 @@ function alpineWorld(host, names, length) {
     c.fillStyle=grad;c.fillRect(0,0,128,128);
   });
   const glow=new T.SpriteMaterial({map:halo,transparent:true,depthWrite:false,blending:T.AdditiveBlending});
+  const coachPaints=[red.clone(),red.clone(),red.clone()],coachTrim=cream.clone();
+  let original;
   for(let k=0;k<4;k++){
-    const g=group(scene); cars.push(g);
+    const chassis=group(scene); cars.push(chassis);
+    let g=chassis;
     if(!k){
+      original=g=group(chassis);original.userData.moving=true;
       shell(g,red,[[.57,1.23,6.64],[.78,1.43,6.97],[1.08,1.52,7.1],[1.92,1.55,6.97],[2.14,1.53,6.87]]);
       shell(g,glass,[[2.14,1.53,6.87],[2.48,1.52,6.72],[3.64,1.44,6.06],[3.84,1.33,5.8]]);
       shell(g,iron,[[3.84,1.33,5.8],[4,1.14,5.56],[4.08,.85,5.25],[4.1,0,5.1]]);
@@ -421,24 +481,27 @@ function alpineWorld(host, names, length) {
       }
       box(g,dark,0,5.38,.82,2.36,.08,.26);
     } else {
-      box(g,red,0,2.4,0,3.05,3.14,13.78,.26);
-      box(g,cream,0,2.59,0,3.08,1.72,13.46,.16);
+      const coachPaint=coachPaints[k-1];
+      box(g,coachPaint,0,2.4,0,3.05,3.14,13.78,.26);
+      box(g,coachTrim,0,2.59,0,3.08,1.72,13.46,.16);
       box(g,iron,0,3.96,0,2.65,.32,13.56,.15);
       box(g,rubber,0,2.36,-7.12,2.59,2.95,.67,.12);
       for(const side of [-1,1]){
-        box(g,cream,side*1.535,1.39,0,.02,.11,13.42);
+        box(g,coachTrim,side*1.535,1.39,0,.02,.11,13.42);
         for(let j=-3;j<=3;j++)box(g,glass,side*1.55,2.62,j*1.42,.08,1.22,1.26,.04);
         for(const z of [-5.86,5.86]){
           box(g,rubber,side*1.56,2.22,z,.042,2.56,1.4);
           for(const dir of [-1,1]){
             const door=group(g,side*1.6,2.22,z+dir*.33);
-            box(door,red,0,0,0,.052,2.49,.63);
+            if(k===1 && side===-1 && z<0)door.userData.moving=true;
+            box(door,coachPaint,0,0,0,.052,2.49,.63);
             box(door,glass,side*.034,.41,0,.04,1.12,.47);
             if(k===1 && side===-1 && z<0)doors.push({door,z:door.position.z,dir});
           }
         }
       }
     }
+    g=chassis;
     box(g,dark,0,.71,0,2.65,.49,12.5);
     box(g,iron,0,.48,0,2.4,.56,5.8,.1);
     for(const z of [-4.42,4.42]){
@@ -453,6 +516,9 @@ function alpineWorld(host, names, length) {
     }
     batch(g);
   }
+  const kit={T,group,box,mesh,beam,oval,paint,flat,label,shell,glow,batch,iron,steel,dark,rubber,glass,cream,red,chalk,draw};
+  const animateEngine=buildEngines(kit,cars[0],original,coachPaints,coachTrim);
+  const interior=createCab(kit,scene,camera);
   const people=[];
   const badges=numberSigns.map(m=>new T.SpriteMaterial({map:m.map,depthTest:false,fog:false}));
   const fill=new T.DirectionalLight(0xfff6ee,.85);
@@ -490,6 +556,134 @@ function alpineWorld(host, names, length) {
     people.push({person,body,joints,badge});
   }
 
+  // Animals that wander onto the line. The child toots the horn to send them back to the meadow.
+  const animalAt=72, herds={};
+  function legs(g,mat,list,hoof,spread=.34,front=.62,h=.72,r=.09){
+    for(const z of [-front,front])for(const side of [-1,1]){
+      const leg=group(g,side*spread,h,z);list.push(leg);
+      mesh(leg,new T.CapsuleGeometry(r,h*.62,4,8),mat,0,-h*.5,0);
+      oval(leg,hoof,0,-h+.04,0,r*1.15,.07,r*1.25);
+    }
+  }
+  {
+    // Black and white cow, standing across the rails.
+    const cow=group(scene),body=group(cow),joints=[],white=paint(0xf7f3ea),black=paint(0x1d1b1e),pink=paint(0xf2a3a3);
+    oval(body,white,0,1.25,0,.62,.55,1.05);
+    for(const [x,y,z,w] of [[.45,1.42,.3,.32],[-.4,1.2,-.35,.36],[.2,1.65,-.5,.28],[-.5,1.5,.5,.25]])oval(body,black,x,y,z,w,w*.8,w);
+    const head=group(body,0,1.55,-1.05);
+    oval(head,white,0,0,0,.33,.34,.42);
+    oval(head,pink,0,-.12,-.36,.28,.2,.16);
+    for(const side of [-1,1]){
+      oval(head,black,side*.16,.12,-.3,.05,.06,.04);
+      oval(head,white,side*.36,.15,.05,.16,.06,.09);
+      mesh(head,new T.ConeGeometry(.05,.24,8),cream,side*.18,.38,.05).rotation.z=-side*.4;
+    }
+    oval(body,pink,0,.72,.3,.18,.14,.18);
+    const tail=group(body,0,1.5,1.02);tail.userData.moving=true;
+    beam(tail,black,[0,0,0],[0,-.75,.12],.05);
+    legs(body,white,joints,black,.36,.66,.82,.1);
+    cow.visible=false;herds.cow={g:cow,body,head,joints,tail,sound:'moo'};
+  }
+  {
+    // Three fluffy sheep.
+    const flock=group(scene),body=group(flock),joints=[],wool=paint(0xfbf8f0,{roughness:.95}),face=paint(0x2a2426);
+    const heads=[];
+    [[-1.1,.25,.9],[0,-.3,1.05],[1.15,.3,.85]].forEach(([x,z,scale])=>{
+      const sheep=group(body,x,0,z);sheep.scale.setScalar(scale);
+      for(const [dx,dy,dz,r] of [[0,1.0,0,.55],[.25,1.15,.3,.38],[-.25,1.12,-.25,.4],[0,1.3,0,.42],[.2,1.0,-.4,.36],[-.2,1.0,.4,.38]])oval(sheep,wool,dx,dy,dz,r);
+      const head=group(sheep,0,1.18,-.72);heads.push(head);
+      oval(head,face,0,0,-.08,.2,.24,.28);
+      for(const side of [-1,1]){
+        oval(head,face,side*.24,.08,.04,.14,.05,.07);
+        oval(head,cream,side*.09,.06,-.3,.04,.045,.03);
+      }
+      oval(head,wool,0,.2,0,.2,.12,.2);
+      legs(sheep,face,joints,face,.24,.36,.62,.07);
+    });
+    flock.visible=false;herds.sheep={g:flock,body,heads,joints,sound:'baa'};
+  }
+  function placeAnimal(state,time){
+    const visit=state.animal,{phase,leg,elapsed}=state;
+    for(const [kind,herd] of Object.entries(herds)){
+      const show=visit && visit.kind===kind && visit.leg===leg && !visit.gone;
+      herd.g.visible=!!show;
+      if(!show)continue;
+      const s=leg*length+animalAt,away=phase==='shoo'?smooth(elapsed,.25,2.2):0;
+      along(herd.g,s,away*8.5*visit.side,0);
+      herd.g.rotation.y+=visit.side*PI/2;
+      const walk=phase==='shoo'?elapsed*9:0;
+      herd.joints.forEach((j,i)=>j.rotation.x=phase==='shoo'?sin(walk+i*PI/2)*.5:0);
+      herd.body.position.y=phase==='shoo'?abs(sin(walk))*.05:0;
+      const graze=phase==='shoo'?0:.35+.3*sin(time*1.7);
+      if(herd.head)herd.head.rotation.x=graze;
+      if(herd.heads)herd.heads.forEach((h,i)=>h.rotation.x=.3+.3*sin(time*1.5+i*2));
+      if(herd.tail)herd.tail.rotation.z=sin(time*4)*.35;
+    }
+  }
+  function hitAnimal(x,y){
+    const herd=Object.values(herds).find(h=>h.g.visible);
+    if(!herd)return false;
+    const p=herd.g.getWorldPosition(new V());p.y+=1.1;p.project(camera);
+    return Math.hypot((p.x+1)*innerWidth/2-x,(1-p.y)*innerHeight/2-y)<max(70,innerHeight*.14);
+  }
+
+  // Day, sunset and night share the same scene with different light, fog and sky tint.
+  const stars=new T.Points(new T.BufferGeometry(),new T.PointsMaterial({color:0xffffff,size:2.2,sizeAttenuation:false,fog:false,transparent:true,depthWrite:false}));
+  {
+    const pts=[];
+    for(let i=0;i<900;i++){
+      const a=rand()*PI*2,h=.08+rand()*.9;
+      pts.push(cos(a)*800*(1-h*.5),120+h*700,sin(a)*800*(1-h*.5));
+    }
+    stars.geometry.setAttribute('position',new T.Float32BufferAttribute(pts,3));
+  }
+  stars.renderOrder=-9;stars.visible=false;scene.add(stars);
+  const times=[
+    {sun:0xffebcb,si:2.38,hemi:1.65,sky:0xffffff,fog:0xa1c6df,bg:0x3186d6,elev:55,glow:0,tree:0xffffff},
+    {sun:0xffa166,si:1.75,hemi:1.05,sky:0xffbf96,fog:0xd8a68c,bg:0xe2895c,elev:14,glow:.25,tree:0xe8c4a8},
+    {sun:0x9fb7ff,si:.42,hemi:.34,sky:0x26365e,fog:0x0d1729,bg:0x091327,elev:42,glow:1,tree:0x3c4a66}
+  ];
+  let mood=times[0],night=0,snowing=false;
+  function setWeather(mode,snow){
+    mood=times[mode]||times[0];night=mode===2?1:0;snowing=!!snow;
+    sun.color.set(mood.sun);sun.intensity=mood.si;
+    sky_light.intensity=mood.hemi;sky.material.color.set(mood.sky);
+    scene.background.set(mood.bg);
+    scene.fog.color.set(snowing&&mode===0?0xd5e1ea:mood.fog);
+    scene.fog.density=snowing?.0062:.0039;
+    stars.visible=mode===2&&!snowing;
+    glass.emissive.set(0xffc76a);glass.emissiveIntensity=mood.glow*.42;
+    flakes.visible=snowing;
+    // Trees use an unlit material, so they are tinted by hand to match the light.
+    pine.color.set(mood.tree);
+  }
+  // Snowflakes are kept in a box around the camera and wrap as the train moves.
+  const flakeCount=1600,flakePos=new Float32Array(flakeCount*3);
+  for(let i=0;i<flakeCount;i++){flakePos[i*3]=rand()*60-30;flakePos[i*3+1]=rand()*26-6;flakePos[i*3+2]=rand()*60-30}
+  const flakeGeo=new T.BufferGeometry();flakeGeo.setAttribute('position',new T.BufferAttribute(flakePos,3));
+  const flakeMap=draw(64,64,c=>{
+    const g=c.createRadialGradient(32,32,0,32,32,32);
+    g.addColorStop(0,'#fff');g.addColorStop(.45,'#ffffffcc');g.addColorStop(1,'#ffffff00');
+    c.fillStyle=g;c.fillRect(0,0,64,64);
+  });
+  const flakes=new T.Points(flakeGeo,new T.PointsMaterial({size:.2,map:flakeMap,transparent:true,depthWrite:false}));
+  flakes.visible=false;flakes.frustumCulled=false;scene.add(flakes);
+  let lastTime=0;
+  function snowfall(time){
+    const dt=min(.1,max(0,time-lastTime));lastTime=time;
+    if(!snowing)return;
+    const c=camera.position,wrap=(v,center,size)=>center+((v-center+size*1.5)%size+size)%size-size/2;
+    for(let i=0;i<flakeCount;i++){
+      const k=i*3;
+      flakePos[k]=wrap(flakePos[k]+sin(time*.7+i)*.5*dt,c.x,60);
+      flakePos[k+1]-=(1.6+(i%7)*.18)*dt;
+      if(flakePos[k+1]<c.y-8)flakePos[k+1]+=26;
+      if(flakePos[k+1]>c.y+18)flakePos[k+1]-=26;
+      flakePos[k+2]=wrap(flakePos[k+2],c.z,60);
+    }
+    flakeGeo.attributes.position.needsUpdate=true;
+  }
+
   // The cab is mounted to the camera so the controls remain in reach on narrow screens.
   scene.add(camera);
   const cab=group(camera),wiper=group(cab,0,-.35,-.89);
@@ -516,22 +710,62 @@ function alpineWorld(host, names, length) {
     return closest;
   }
   function setNumber(leg,n,signal){
+    const base=Math.floor((n-1)/3)*3;
+    junctions[leg].forEach(({board,lamp},index)=>{
+      board.material=trackSign(base+index+1,index);
+      lamp.material.color.set(0xff3729);
+    });
     stations[leg].material=numberSigns[n-1];
     signals[leg].sign.material=numberSigns[signal-1];
     stations.forEach((o,i)=>o.visible=leg===i);
+  }
+  function hitTrack(leg,x,y){
+    const boards=junctions[leg].map(o=>o.board);
+    const p=new V();
+    return boards.findIndex(board=>{
+      board.getWorldPosition(p).project(camera);
+      const d=Math.hypot((p.x+1)*innerWidth/2-x,(1-p.y)*innerHeight/2-y);
+      return d<max(26,innerHeight*.068);
+    });
+  }
+  // Find each rear coupling on its own rail, one rigid car length behind the front.
+  // Measuring down Z alone leaves gaps between coaches on curved branches.
+  function placeCars(s,lane){
+    let front=s;
+    for(const car of cars){
+      const x=xAt(front,lane);
+      let lo=front-14.38,hi=front;
+      for(let i=0;i<12;i++){
+        const mid=(lo+hi)*.5;
+        if(Math.hypot(x-xAt(mid,lane),front-mid)>14.38)lo=mid;
+        else hi=mid;
+      }
+      const rear=(lo+hi)*.5,angle=-Math.atan2(x-xAt(rear,lane),front-rear);
+      car.rotation.y=angle;
+      car.position.set(x+6.97*sin(angle),0,-front+6.97*cos(angle));
+      front=rear;
+    }
   }
   const look=new V(),from=new V();
   function render(state,time){
     const {s,phase,leg,n,speed,view,elapsed,marked}=state;
     const atStation=phase==='platform'||phase==='depart',counting=phase==='count'||phase==='boarding';
-    const cabView=view===0&&!atStation&&!counting;
-    const sideView=view===2&&!counting&&!atStation;
+    const depot=phase==='depot', fork=phase==='track'||phase==='switched';
+    const herding=phase==='animal'||phase==='shoo';
+    placeAnimal(state,time);
+    catenary.visible=!fork;
+    signals[leg].signal.visible=!fork;
+    const lane=state.lane??0;
+    const cabView=view===0&&!atStation&&!counting&&!fork&&!depot&&!herding&&!state.walking;
+    const sideView=view===2&&!counting&&!atStation&&!herding&&!state.walking;
+    placeCars(s,lane);
     cars.forEach((car,k)=>{
-      along(car,s-6.97-14.38*k);
-      car.visible=!(cabView&&k===0 || sideView&&k===1);
+      car.visible=k<=(state.coaches??3) && !((cabView||state.walking)&&k===0 || sideView&&k===1);
     });
+    animateEngine(state.train||0,s,time,speed,state.lights);
     for(const axle of axles)axle.rotation.x=-s/.437;
     signals[leg].lamp.material.color.set(state.cleared?0x48ff72:0xff3926);
+    if(state.lane!=null)junctions[leg][lane+1].lamp.material.color.set(0x45ff78);
     const boarding=phase==='boarding';
     const doorTime=1.85+n*.32;
     for(const {door,z,dir} of doors)door.position.z=z+dir*.65*(boarding?smooth(elapsed,0,.42)*(1-smooth(elapsed,doorTime-.45,doorTime)):0);
@@ -561,7 +795,19 @@ function alpineWorld(host, names, length) {
     const zoom=max(1,1.32/camera.aspect);
     const bob=state.reduced?0:sin(time*13)*.009*speed/17;
     buildings.forEach((o,i)=>o.visible=!(counting&&i===leg+1));
-    if(counting){
+    if(depot){
+      const z=max(1,1.23/camera.aspect);
+      from.set(9.8*z,2.4+z*.9,-s-7.3*z);
+      look.set(0,.48-(z-1)*1.8,-s+4.55);
+    }else if(herding){
+      const target=leg*length+animalAt,back=s-7;
+      from.set(xAt(back)+2.6,6.4,-back);
+      look.set(xAt(target),1.1,-target);
+    }else if(fork){
+      const d=max(0,25/camera.aspect-32);
+      from.set(xAt(s),8.1+d*.48,-s+1+d);
+      look.set(xAt(s),3.2,-s-26);
+    }else if(counting){
       if(compact){
         const mid=-3.12-(rows-1)*1.075,scale=max(1,.46/camera.aspect);
         from.set(mid-6.4*scale,9.35*scale,-s+15.49);
@@ -575,37 +821,52 @@ function alpineWorld(host, names, length) {
       from.set(4.4*zoom,2.05+zoom*.55,-s-8.05*zoom);
       look.set(camera.aspect<1.15?-2.18:-1.38,1.28,-s+2.6);
     }else if(sideView){
-      const q=s-21,a=yaw(q);
-      from.set(xAt(q)+1.45*cos(a),2.68+bob,-q-1.45*sin(a));
+      const a=cars[1].rotation.y;
+      from.copy(cars[1].position);
+      from.set(from.x+1.45*cos(a),2.68+bob,from.z-1.45*sin(a));
       look.set(from.x+12*cos(a)-sin(a)*9,2.12,from.z-12*sin(a)-cos(a)*9);
     }else if(cabView){
-      from.set(xAt(s),3.09+bob,-s);
-      const focus=state.cleared && phase!=='green'?0:smooth(s-leg*length,126,150)*(1-smooth(s-leg*length,151,162));
-      look.set(xAt(s+15)-focus*1.4,2.28,-s-15);
+      from.set(xAt(s,lane),3.09+bob,-s);
+      const focus=state.cleared && phase!=='green'?0:smooth(s-leg*length,100,120)*(1-smooth(s-leg*length,121,134));
+      look.set(xAt(s+15,lane)-focus*1.4,2.28,-s-15);
     }else{
-      const a=yaw(s), wide=min(zoom,1.35);
+      const a=yaw(s,lane), wide=min(zoom,1.35);
       const inset=smooth(s,entrance-38,entrance-15)*(1-smooth(s,exit+7,exit+26));
       const ahead=s+8*wide, offset=5.8-3.34*inset;
-      from.set(xAt(ahead)+cos(a)*offset,3.6+wide-inset,-ahead-sin(a)*offset);
-      look.set(xAt(s-4),1.94,-s+4);
+      from.set(xAt(ahead,lane)+cos(a)*offset,3.6+wide-inset,-ahead-sin(a)*offset);
+      look.set(xAt(s-4,lane),1.94,-s+4);
     }
     cab.visible=cabView;
     wiper.position.x=-camera.aspect*.24; wiper.position.y=-.47;
     wiper.scale.x=min(1,camera.aspect*.66);
-    camera.fov=atStation?51:counting?58:sideView?69:65;
+    camera.fov=state.walking?79:depot?48:fork||herding?48:atStation?51:counting?58:sideView?69:65;
     camera.updateProjectionMatrix();
     camera.position.copy(from);camera.lookAt(look);
-    if(phase==='move'){
+    interior.room.visible=state.walking;
+    if(state.walking){
+      const angle=cars[0].rotation.y;
+      interior.room.rotation.y=angle;
+      interior.room.position.set(xAt(s,lane)+3.64*sin(angle),1.23,-s+3.64*cos(angle));
+      interior.render(state,time);
+    }else if(phase==='move'){
       camera.rotateY(state.pan||0);
       camera.rotateX(state.tilt||0);
     }
-    sky.position.copy(from);sky.position.y+=245;
-    const center=xAt(s);
+    sky.position.copy(camera.position);sky.position.y+=245;
+    stars.position.set(camera.position.x,0,camera.position.z);
+    snowfall(time);
+    const center=xAt(s,lane);
     headlights.position.set(center,1.85,-s-.45);
-    headlights.target.position.set(xAt(s+12),.35,-s-12);
-    headlights.intensity=380*smooth(s,entrance-30,entrance)*(1-smooth(s,exit-4,exit+6));
-    sun.position.set(center+42,55,-s-36);sun.target.position.set(center,0,-s);
+    headlights.target.position.set(xAt(s+12,lane),.35,-s-12);
+    const darkness=smooth(s,entrance-30,entrance)*(1-smooth(s,exit-4,exit+6));
+    headlights.intensity=state.lights?38+170*night+342*darkness:0;
+    sun.position.set(center+42,mood.elev,-s-36);sun.target.position.set(center,0,-s);
     renderer.render(scene,camera);
   }
-  return {render,setNumber,hitPassenger,inTunnel};
+  function advance(s,metres,lane){
+    return s+metres*cos(yaw(s+metres*.5,lane??0));
+  }
+  const tunnelAt=entrance;
+  return {render,setNumber,hitPassenger,hitTrack,hitAnimal,inTunnel,advance,setWeather,tunnelAt,animalAt,
+    hitControl:interior.hit};
 }

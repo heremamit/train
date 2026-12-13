@@ -1,29 +1,41 @@
 # Number Express
 
-Open [index.html](index.html) in a WebGL browser. All scenery, fonts and Three.js files are included. Spoken prompts use the browser’s speech synthesis when available. Sound, number range and tickets are saved locally when browser storage is available.
+[Play on GitHub Pages](https://heremamit.github.io/train/) or open [index.html](index.html) in a WebGL browser. The game includes its scenery, fonts and Three.js files. Spoken prompts use the browser’s speech synthesis. The game saves tickets, preferences and the last train on this device when browser storage is available.
 
-## Riding the train
+## Your first ride
 
-1. Match the yellow platform number to depart. Use Go, Slow and Brake to change speed. The train brakes automatically at signals and stations.
-2. Look for the next number on the yellow signal. Choose it to turn the signal green.
-3. Tap passengers to count them, then select the total. Each station earns a ticket. The Auto setting starts with 1–3, then moves on to 4–6 and 7–9 as tickets are earned.
+1. Select **Start ride**, choose one of 12 trains, pick 1, 2 or 3 coaches and press **Drive this train**. The fleet has an electric express, steam engine, bullet train, diesel, metro, tram, snowplough, maglev, rescue train, cog railway, rainbow toy train and double-decker. Each has its own body, maximum speed and horn, whistle, bell, chime or siren.
+2. Match the platform number to depart. Try Go, Slow and Brake. The train automatically stops at signals, junctions and stations.
+3. On one of the first two legs a cow or a flock of sheep stands on the line. Toot the horn to send them back to the meadow.
+4. Read the signal number. At the junction the three tracks have red, blue and green signs. Listen for the requested track or read the prompt. Tap its sign above the rails or pick the matching button below. Your train follows that branch until the tracks rejoin.
+5. Count passengers and pick the total. Tap each person to mark them as you count. A wrong answer keeps the question open for another try. Finish all three legs to reach Summit. In daylight the headlights start off, so remember to switch them on when the game warns you about the summit tunnel.
 
-Drag the scene to look around. The camera button switches between cab, exterior and passenger views. Use the horn whenever you like. The pause button lets you return to the main menu.
+While driving, the buttons on the left switch the headlights, ring the bell, change between day, sunset and night, and turn snow on or off.
+
+**Settings** lets you practice a specific number range or advance automatically from 1–3 to 4–6 and 7–9 as you earn tickets. **Tracks** switches the junction question between *Match a number*, *Match a colour* and *Free choice*. You can also set the time of day and snow there. Settings also links to the [classic train and flight game](numbers.html), which keeps its own progress.
+
+## Inside the engine
+
+Tap **Walk** before leaving the platform or while driving. Drag to look around and hold the on-screen arrows to move. The desk has lights, a bell and a horn. Once you depart, its Brake, Slow and Go buttons control the moving train. Brake to spend more time exploring. Use **Look ahead** to face the windshield, or **Exit walk** to return to your previous view. The game brings the next question into view automatically when the train stops.
 
 | Keyboard | Action |
 | --- | --- |
+| Left and right arrows in train selection | Preview another train |
 | 1 through 9 | Choose a number |
-| Up or down arrow | Change speed setting |
-| C | Switch camera |
-| H | Sound the horn |
-| P or Escape | Pause |
-
-Settings also links to the [classic train and flight game](numbers.html). Its original progress uses a separate storage key.
+| Up or down arrow while driving | Raise or lower the speed setting |
+| E | Enter or leave the engine interior |
+| W, A, S, D in walk mode | Move forward, left, backward or right |
+| Arrow keys in walk mode | Look around |
+| C | Cycle through the driver's view, exterior and passenger window |
+| H, B, L | Sound the horn, ring the bell or switch headlights |
+| N, M | Change the time of day or turn snow on and off |
+| P or Escape | Pause. Escape leaves walk mode first. |
 
 ## Project files
 
 - `game.js` handles driving, number activities, speech, sound effects and saved tickets.
-- `world.js` builds the railway, rolling stock, passengers, scenery and cameras.
+- `world.js` builds the railway, junctions, passengers, animals, scenery, time of day, snow and cameras.
+- `trains.js` defines the fleet and builds the additional engines. `cab.js` builds the walkable cab and its controls.
 - `assets/express.png` is the original project artwork. [Scenery notes](assets/scenery.md) list the generated textures and prompts.
 - Run `node tools/offline.mjs` after changing any scenery texture to update the local-file fallback. A web server loads the WebP files directly.
 - The included Three.js bundle uses Three.js 0.160.0. To rebuild, install three@0.160.0 and esbuild in a development environment and run `npx esbuild tools/three-kit.mjs --bundle --minify --outfile=assets/three-kit.js`. Runtime installation is unnecessary.

@@ -2,15 +2,27 @@
   const $=selector=>document.querySelector(selector);
   const names=['Pine Valley','Lakeview','High Pass','Summit'], length=300;
   const key='alpineRailway.v1';
-  const settings={tickets:[],sound:true,speech:true,range:0};
+  const settings={tickets:[],sound:true,speech:true,range:0,train:0,trackMode:'number',coaches:3,time:0,snow:false};
   try { Object.assign(settings,JSON.parse(localStorage.getItem(key))); } catch {}
+  // Older saves stored a single free-choice switch for the junction.
+  if('freeTracks' in settings){if(settings.freeTracks)settings.trackMode='free';delete settings.freeTracks}
+  const trackModes=['number','colour','free'];
+  const colours=['red','blue','green'],paints=['#e8463c','#2f80e6','#26a955'];
+  const times=['Sunny day','Sunset','Night time'];
   const persist=()=>{try{localStorage.setItem(key,JSON.stringify(settings))}catch{}};
   const state={phase:'home',view:0,leg:0,n:1,s:0,speed:0,elapsed:0,power:2,
     reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,marked:new Set()};
   let world,frame=0,last=0,route=[],messageTime=0,clock=0,chosenView=0;
+  const trackOrder=[0,1,2];
+  const walkingKeys=new Set();
+  const inDepot=()=>state.phase==='depot';
+  const cruising=()=>state.phase==='move';
+  const train=()=>trains[state.train];
   const panel=$('#panel');
   const playing=()=>state.phase!=='home';
-  const question=()=>['signal','platform','count'].includes(state.phase);
+  const question=()=>['signal','platform','track','count'].includes(state.phase);
+  const prompting=()=>question()||state.phase==='animal';
+  const nudge=(id,on)=>$(id).classList.toggle('nudge',on);
   const paused=()=>panel.open || document.hidden;
   const notice=(text,duration=2)=>{$('#notice').textContent=text;messageTime=duration};
 
@@ -63,13 +75,81 @@
     g.gain.setValueAtTime(volume,t);g.gain.exponentialRampToValueAtTime(.0001,t+duration);
     src.connect(f).connect(g).connect(master);src.start(t);src.stop(t+duration);
   }
+  // Each engine has its own voice: a horn chord, steam whistle, tram bell, maglev chime or siren.
   function horn(){
     if(!playing()||paused())return;
-    for(const hz of [246,311,370]){
-      note(hz,.87,.105,0,'triangle');note(hz*2,.74,.035,.04);
+    const pitch=train().tone,kind=train().horn;
+    if(kind==='bell')bell();
+    else if(kind==='whistle'){
+      for(const [hz,delay,length] of [[pitch,0,.42],[pitch*1.19,.05,.42],[pitch,.5,.75],[pitch*1.19,.55,.75]])note(hz,length,.07,delay,'sine');
+      air(.5,.12,2600);air(.8,.1,2600,.5);
+    }else if(kind==='chime')[1,1.25,1.5,2].forEach((r,i)=>note(pitch*r,.6,.09,i*.11));
+    else if(kind==='siren')siren(pitch);
+    else{
+      for(const hz of [pitch,pitch*1.26,pitch*1.5]){
+        note(hz,.87,.105,0,'triangle');note(hz*2,.74,.035,.04);
+      }
+      air(.45,.075,1200);
     }
-    air(.45,.075,1200);
-    if(!settings.sound)notice('Toot toot!',.85);
+    if(!settings.sound)notice(kind==='bell'?'Ding ding!':kind==='siren'?'Nee naw!':'Toot toot!',.85);
+    if(state.phase==='animal')shoo();
+  }
+  function siren(pitch){
+    if(!ctx||!settings.sound)return;
+    const t=ctx.currentTime,o=ctx.createOscillator(),f=ctx.createBiquadFilter(),g=ctx.createGain();
+    o.type='sawtooth';f.type='lowpass';f.frequency.value=1800;
+    for(let i=0;i<4;i++)o.frequency.setValueAtTime(i%2?pitch*.75:pitch,t+i*.38);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.06,t+.04);
+    g.gain.setValueAtTime(.06,t+1.4);g.gain.exponentialRampToValueAtTime(.0001,t+1.6);
+    o.connect(f).connect(g).connect(master);o.start(t);o.stop(t+1.62);
+  }
+  function animalSound(kind){
+    if(!ctx||!settings.sound)return notice(kind==='cow'?'Moooo!':'Baa baa!',1);
+    const t=ctx.currentTime,o=ctx.createOscillator(),f=ctx.createBiquadFilter(),g=ctx.createGain();
+    o.type='sawtooth';f.type='lowpass';f.Q.value=4;
+    if(kind==='cow'){
+      o.frequency.setValueAtTime(132,t);o.frequency.linearRampToValueAtTime(152,t+.3);o.frequency.linearRampToValueAtTime(104,t+1.1);
+      f.frequency.setValueAtTime(380,t);f.frequency.linearRampToValueAtTime(900,t+.4);f.frequency.linearRampToValueAtTime(300,t+1.1);
+    }else{
+      for(let i=0;i<14;i++)o.frequency.setValueAtTime(i%2?300:322,t+i*.05);
+      f.frequency.value=1400;
+    }
+    const length=kind==='cow'?1.15:.75;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.14,t+.08);g.gain.exponentialRampToValueAtTime(.0001,t+length);
+    o.connect(f).connect(g).connect(master);o.start(t);o.stop(t+length+.02);
+  }
+  function bell(){
+    for(const delay of [0,.28]){
+      note(784,1.15,.12,delay);note(1585,.76,.034,delay);
+    }
+    if(!settings.sound)notice('Ding ding!',.8);
+  }
+  function headlights(){
+    state.lights=!state.lights;
+    $('#lights').setAttribute('aria-pressed',state.lights);
+    nudge('#lights',false);
+    note(440,.08,.065);
+    const dark=state.tunnelHint&&state.s<world.tunnelAt+70 || settings.time===2;
+    notice(state.lights?(dark?'Now we can see!':'Headlights on'):'Headlights off',1.2);
+    if(state.lights&&dark)say('Now we can see!');
+  }
+  // Time of day and snow apply to the ride straight away and are remembered.
+  function weather(){
+    world?.setWeather(settings.time,settings.snow);
+    $('#sky use').setAttribute('href',['#sunIcon','#sunsetIcon','#moonIcon'][settings.time]);
+    $('#snow').setAttribute('aria-pressed',settings.snow);
+  }
+  function cycleTime(){
+    settings.time=(settings.time+1)%3;persist();weather();
+    note(523+settings.time*80,.12,.06);
+    notice(times[settings.time],1.4);
+    if(settings.time===2&&!state.lights){
+      nudge('#lights',true);say('It is getting dark. Turn on the lights!');
+    }else say(times[settings.time]);
+  }
+  function toggleSnow(){
+    settings.snow=!settings.snow;persist();weather();
+    note(880,.1,.05);notice(settings.snow?'Let it snow!':'Snow stopped',1.3);
   }
   const chime=()=>[659,830,988].forEach((hz,i)=>note(hz,.45,.12,i*.13));
   function quiet(){window.speechSynthesis?.cancel()}
@@ -106,13 +186,17 @@
     $('#again').onclick=start;
   };
   $('#help').onclick=()=>{
-    dialog('How to play','<p>Match the yellow platform number to start your train.</p><p>Try Go, Slow and Brake. Drag to look around or tap the camera to change seats. The train stops at signals and stations for you.</p><p>Read the signal number. Then tap each passenger to count and pick the total to earn a ticket.</p>'+action('again','Start ride',true));
+    dialog('How to play','<p>Pick a train and how many coaches to pull, then find its platform number.</p><p>Read the signal, then tap the track number or colour you hear to switch rails. If an animal is on the line, toot the horn!</p><p>Turn on the lights before the tunnel. Try day, sunset, night and snow with the buttons on the left.</p><p>At the station, count passengers and choose the total to earn a ticket.</p>'+action('again','Start ride',true));
     $('#again').onclick=start;
   };
   $('#settings').onclick=()=>{
-    dialog('Settings','<p>Numbers to practice</p><div id="ranges"></div>'+action('voice','')+
+    dialog('Settings','<p>Numbers to practice</p><div id="ranges"></div>'+action('voice','')+action('tracks','')+
+      action('timeOfDay','')+action('snowfall','')+
       action('done','Done',true)+'<a href="numbers.html">Classic number trains and planes ↗</a>');
     function show(){
+      $('#tracks').textContent='Tracks · '+{number:'Match a number',colour:'Match a colour',free:'Free choice'}[settings.trackMode];
+      $('#timeOfDay').textContent='Time · '+times[settings.time];
+      $('#snowfall').textContent='Snow '+(settings.snow?'on':'off');
       $('#voice').textContent='Spoken prompts '+(settings.speech?'on':'off');
       $('#ranges').replaceChildren();
       ['Auto','1–3','4–6','7–9'].forEach((text,i)=>{
@@ -121,11 +205,17 @@
       });
     }
     show();
+    $('#tracks').onclick=()=>{
+      settings.trackMode=trackModes[(trackModes.indexOf(settings.trackMode)+1)%3];persist();show();
+    };
+    $('#timeOfDay').onclick=()=>{settings.time=(settings.time+1)%3;persist();weather();show()};
+    $('#snowfall').onclick=()=>{settings.snow=!settings.snow;persist();weather();show()};
     $('#voice').onclick=()=>{settings.speech=!settings.speech;persist();show()};
     $('#done').onclick=close;
   };
   function pause(){
-    if(!playing()||panel.open)return;
+    if(!playing()||panel.open||inDepot())return;
+    walkingKeys.clear();drag=null;
     dialog('Ride paused',action('resume','Resume',true)+action('exit','Main menu'));
     $('#resume').onclick=()=>{close();repeat()};
     $('#exit').onclick=home;
@@ -134,7 +224,7 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
   function home(){
     close();quiet();rolling(0);cancelAnimationFrame(frame);
-    state.phase='home';$('#ride').hidden=true;$('#home').hidden=false;document.body.classList.remove('playing');
+    leaveWalk();state.phase='home';$('#ride').hidden=true;$('#home').hidden=false;document.body.classList.remove('playing');
     $('#start').focus();
   }
 
@@ -150,6 +240,48 @@
         return;
       }
     }
+    state.train=trains[settings.train]?settings.train:0;
+    state.lights=settings.time!==0;state.view=0;state.s=-89;state.leg=0;state.n=1;state.speed=0;
+    state.lane=null;state.walking=false;state.cleared=false;state.animal=null;state.tunnelHint=false;
+    state.coaches=settings.coaches;
+    $('#lights').setAttribute('aria-pressed',state.lights);nudge('#lights',false);
+    weather();coachCount(settings.coaches,false);
+    $('#home').hidden=true;$('#ride').hidden=false;document.body.classList.add('playing');
+    phase('depot');selectTrain(state.train);
+    last=performance.now();frame=requestAnimationFrame(loop);
+  }
+  function selectTrain(index){
+    state.train=(index+trains.length)%trains.length;
+    $('#engineName').textContent=train().name;
+    $('#engineInfo').textContent=train().type+'  ·  '+train().speed+' km/h';
+    $('#fleet').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===state.train));
+    note(440+24*state.train,.1,.05);
+  }
+  trains.forEach((spec,i)=>{
+    const button=document.createElement('button');
+    button.innerHTML='<svg aria-hidden="true"><use href="#tr-'+spec.icon+'"/></svg><span>'+spec.type+'</span>';
+    button.style.setProperty('--paint','#'+spec.color.toString(16).padStart(6,'0'));
+    button.onclick=()=>selectTrain(i);$('#fleet').append(button);
+  });
+  // Choosing how many coaches to pull is a small counting task of its own.
+  function coachCount(n,speak=true){
+    settings.coaches=state.coaches=n;persist();
+    document.querySelectorAll('[data-coaches]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.coaches===n));
+    if(speak){note(392+n*70,.14,.07);say(n+(n===1?' coach':' coaches'))}
+  }
+  document.querySelectorAll('[data-coaches]').forEach(b=>b.onclick=()=>coachCount(+b.dataset.coaches));
+  $('#previous').onclick=()=>selectTrain(state.train-1);
+  $('#following').onclick=()=>selectTrain(state.train+1);
+  $('#back').onclick=home;
+  $('#driveTrain').onclick=()=>{
+    settings.train=state.train;persist();chosenView=0;
+    // Visit each branch exactly once per guided ride, in a new order each time.
+    for(let i=2;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [trackOrder[i],trackOrder[j]]=[trackOrder[j],trackOrder[i]];
+    }
+    // One of the first two legs has a cow or a flock of sheep on the line. The third leg has the tunnel instead.
+    state.animal={leg:Math.floor(Math.random()*2),kind:Math.random()<.5?'cow':'sheep',side:Math.random()<.5?-1:1,gone:false};
     const next=all.find(n=>!settings.tickets.includes(n));
     const first=settings.range?3*settings.range-2:next?Math.floor((next-1)/3)*3+1:1;
     route=[first,first+1,first+2];
@@ -161,16 +293,16 @@
         route=route.map(()=>pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
       }
     }
-    $('#home').hidden=true;$('#ride').hidden=false;document.body.classList.add('playing');
-    state.leg=0;chosenView=0;
-    beginLeg();last=performance.now();frame=requestAnimationFrame(loop);
-  }
+    beginLeg();
+  };
   $('#start').onclick=start;
   function beginLeg(){
     state.s=state.leg*length;state.n=route[state.leg];state.cleared=false;
+    state.lane=null;
     state.marked.clear();state.speed=0;instruments();power(2);
     const base=Math.floor((state.n-1)/3)*3;
     state.signal=base+1+(state.n-base+Math.floor(Math.random()*2))%3;
+    state.track=base+1+trackOrder[state.leg];
     world.setNumber(state.leg,state.n,state.signal);ask('platform');
   }
   function power(p){
@@ -179,38 +311,128 @@
   }
   document.querySelectorAll('[data-power]').forEach(b=>b.onclick=()=>power(+b.dataset.power));
   $('#toot').onclick=horn;
+  $('#lights').onclick=headlights;
+  $('#sky').onclick=cycleTime;
+  $('#snow').onclick=toggleSnow;
+  $('#bell').onclick=bell;
   let drag=null;
   const viewport=$('#viewport');
-  viewport.addEventListener('pointerdown',e=>{
-    if(state.phase!=='move')return;
-    drag={x:e.clientX,y:e.clientY,id:e.pointerId};
-    viewport.setPointerCapture(e.pointerId);
+  const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
+  const walkAllowed=()=>cruising()||state.phase==='platform';
+  function leaveWalk(){
+    walkingKeys.clear();state.walking=false;drag=null;
+  }
+  function toggleWalk(){
+    if(!walkAllowed())return;
+    if(state.walking){leaveWalk();notice('');repeat()}
+    else{
+      state.walking=true;drag=null;
+      state.walk={x:0,z:-.32,steps:0,yaw:0,pitch:-.22};
+      quiet();notice('Drag to look · WASD or pad to walk',2.4);
+    }
+    layout();
+  }
+  $('#walk').onclick=toggleWalk;
+  $('#leave').onclick=toggleWalk;
+  $('#faceFront').onclick=()=>Object.assign(state.walk,{yaw:0,pitch:-.22});
+  function stepWalk(dt){
+    const w=state.walk;
+    const f=Number(walkingKeys.has('w'))-Number(walkingKeys.has('s'));
+    const r=Number(walkingKeys.has('d'))-Number(walkingKeys.has('a'));
+    const turn=Number(walkingKeys.has('arrowleft'))-Number(walkingKeys.has('arrowright'));
+    const pitch=Number(walkingKeys.has('arrowup'))-Number(walkingKeys.has('arrowdown'));
+    w.yaw+=turn*dt*1.8;w.pitch=clamp(w.pitch+pitch*dt,-1.36,1.12);
+    if(!r&&!f)return;
+    const step=dt*1.66/Math.hypot(r,f);
+    const x=clamp(w.x+(r*Math.cos(w.yaw)-f*Math.sin(w.yaw))*step,-1.17,1.17);
+    const z=clamp(w.z-(f*Math.cos(w.yaw)+r*Math.sin(w.yaw))*step,-1.31,2.19);
+    // Slide along the fold-down seats, leaving the centre aisle open.
+    if(z<=1.57 || Math.abs(x)<.5)Object.assign(w,{x,z});
+    else if(w.z<=1.57)Object.assign(w,{x,z:1.57});
+    else w.z=z;
+    w.steps+=dt*8;
+  }
+  document.querySelectorAll('[data-walk]').forEach(b=>{
+    b.onpointerdown=e=>{
+      b.setPointerCapture(e.pointerId);walkingKeys.add(b.dataset.walk);
+    };
+    b.onlostpointercapture=()=>walkingKeys.delete(b.dataset.walk);
   });
+  addEventListener('blur',()=>walkingKeys.clear());
+  viewport.onpointerdown=e=>{
+    if(paused())return;
+    if(state.phase==='track'){
+      const index=world.hitTrack(state.leg,e.clientX,e.clientY);
+      if(index>=0)answer(Math.floor((state.n-1)/3)*3+1+index);
+      return;
+    }
+    if(state.phase==='count')return countPassenger(e);
+    if(state.phase==='animal'){
+      if(world.hitAnimal(e.clientX,e.clientY)){animalSound(state.animal.kind);notice('Toot the horn to move them!',1.6)}
+      return;
+    }
+    if(!cruising()&&!state.walking)return;
+    drag={x:e.clientX,y:e.clientY,id:e.pointerId,yaw:state.walk?.yaw,pitch:state.walk?.pitch,moved:false};
+    viewport.setPointerCapture(e.pointerId);
+  };
   viewport.onlostpointercapture=()=>drag=null;
   viewport.onpointermove=e=>{
     if(!drag||drag.id!==e.pointerId)return;
-    state.pan=Math.max(-1,Math.min(1,(e.clientX-drag.x)*2/innerWidth));
-    state.tilt=Math.max(-.27,Math.min(.23,(e.clientY-drag.y)/innerHeight));
+    const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+    if(Math.hypot(dx,dy)>6)drag.moved=true;
+    if(state.walking){
+      state.walk.yaw=drag.yaw+dx*4.3/innerWidth;
+      state.walk.pitch=clamp(drag.pitch+dy*2.35/innerHeight,-1.36,1.12);
+    }else{
+      state.pan=clamp(dx*2/innerWidth,-1,1);state.tilt=clamp(dy/innerHeight,-.27,.23);
+    }
   };
+  viewport.onpointerup=e=>{
+    if(!state.walking||!drag||drag.moved||paused())return;
+    const action=world.hitControl(e.clientX,e.clientY);
+    if(!action)return;
+    if(action==='horn')return horn();
+    if(action==='bell')return bell();
+    if(action==='lights')return headlights();
+    if(!cruising())return notice('Find your platform first');
+    power(['brake','slow','go'].indexOf(action));note(370,.09,.065);
+  };
+  function layout(){
+    const walking=state.walking;
+    $('#depot').hidden=!inDepot();
+    $('#ride .left').hidden=inDepot();
+    $('#drive').hidden=!cruising();
+    $('#challenge').hidden=walking||!prompting();
+    nudge('#toot',state.phase==='animal');
+    $('#view').hidden=walking||!cruising();
+    $('#walk').hidden=walking||!walkAllowed();
+    $('#cabTools').hidden=!walking;
+    $('#frame').hidden=walking||!['move','signal','green'].includes(state.phase)||state.view===1;
+    $('#frame').className=cruising()&&state.view===2?'window':'';
+    $('#switches').hidden=inDepot()||['track','switched','count','boarding'].includes(state.phase);
+    $('#extras').hidden=!cruising()||walking;
+    $('#ride').classList.toggle('walking',walking);
+    $('#ride').classList.toggle('junction',['track','switched'].includes(state.phase));
+    $('#ride').classList.toggle('herd',state.phase==='animal');
+  }
   function phase(name){
-    drag=null;state.pan=state.tilt=0;
+    leaveWalk();state.pan=state.tilt=0;
     state.phase=name;state.elapsed=0;notice('');
-    $('#drive').hidden=name!=='move';$('#challenge').hidden=!question();
-    $('#view').hidden=name!=='move';
-    $('#frame').hidden=!['move','signal','green'].includes(name)||state.view!==0;
-    $('#frame').className='';
-    $('#switches').hidden=['count','boarding'].includes(name);
+    layout();
     $('#destination').textContent=names[state.leg+(name==='platform'?0:1)];
   }
   function switchView(){
-    if(state.phase!=='move')return;
+    if(!cruising()||state.walking)return;
     state.pan=state.tilt=0;chosenView=state.view=(state.view+1)%3;
-    $('#frame').hidden=state.view===1;
-    $('#frame').className=state.view===2?'window':'';
+    layout();
     notice(['Driver’s cab','Outside','Passenger window'][state.view],1.25);
   }
   $('#view').onclick=switchView;
   function repeat(){
+    if(state.walking)return;
+    if(state.phase==='track')say({free:'Choose any track!',number:'Choose track number '+state.track+'!',
+      colour:'Choose the '+colours[trackOrder[state.leg]]+' track!'}[settings.trackMode]);
+    if(state.phase==='animal')say(state.animal.kind==='cow'?'Moo! A cow is on the track. Toot the horn!':'Baa! Sheep are on the track. Toot the horn!');
     if(state.phase==='platform')say('Find platform '+state.n+' to start your train.');
     if(state.phase==='signal')say('What number is on the yellow signal?');
     if(state.phase==='count')say('How many passengers? Tap each person to count.');
@@ -218,33 +440,58 @@
   $('#repeat').onclick=repeat;
   function ask(name){
     state.view=0;phase(name);
-    $('#digit').textContent=name==='platform'?state.n:'';
-    $('#instruction').textContent={platform:'Find platform',signal:'Match the signal',count:'How many passengers?'}[name];
+    const mode=settings.trackMode,lane=trackOrder[state.leg];
+    const digit=$('#digit');digit.style.color='';
+    digit.textContent=name==='platform'?state.n:name!=='track'||mode==='free'?'':mode==='colour'?colours[lane][0].toUpperCase()+colours[lane].slice(1)+' track':state.track;
+    if(name==='track'&&mode==='colour')digit.style.color=paints[lane];
+    $('#instruction').textContent={platform:'Find platform',signal:'Match the signal',
+      track:{free:'Choose any track',number:'Choose track',colour:'Choose the'}[mode],count:'How many passengers?',
+      animal:state.animal?.kind==='cow'?'Cow on the track! Toot the horn':'Sheep on the track! Toot the horn'}[name];
     const choices=$('#choices');choices.replaceChildren();
+    if(name==='animal'){
+      const button=document.createElement('button');button.id='shoo';
+      button.innerHTML='<svg><use href="#horn"/></svg>';button.setAttribute('aria-label','Toot the horn');
+      button.onclick=horn;choices.append(button);
+      return repeat();
+    }
     const start=Math.floor((state.n-1)/3)*3+1;
     for(let i=start;i<start+3;i++){
       const button=document.createElement('button');button.textContent=i;
+      if(name==='track'){
+        button.dataset.direction=['↖','↑','↗'][i-start];
+        button.classList.add('lane'+(i-start));
+        button.setAttribute('aria-label',colours[i-start]+' track '+i);
+      }
       button.onclick=()=>answer(i);choices.append(button);
     }
     if(name==='count')$('#instruction').textContent='Tap people to count';
     repeat();
   }
-  const answerNumber=()=>state.phase==='signal'?state.signal:state.n;
+  const answerNumber=()=>state.phase==='signal'?state.signal:state.phase==='track'?state.track:state.n;
   function answer(n){
-    if(paused()||!question())return;
+    if(paused()||!question()||state.walking)return;
     const b=[...$('#choices').children].find(b=>+b.textContent===n);if(!b)return;
-    if(n!==answerNumber()){
+    if(n!==answerNumber()&&!(settings.trackMode==='free'&&state.phase==='track')){
       if(state.phase==='count'){
         state.marked.clear();
         $('#instruction').textContent='Tap people to count';
       }
       note(330,.24,.09);
+      const hint=state.phase==='track'&&settings.trackMode==='colour'?' Find the '+colours[trackOrder[state.leg]]+' track.':'';
       notice('Try again!',2);
-      say('Try again!');
+      say('Try again!'+hint);
       return;
     }
     chime();
-    if(state.phase==='count'){
+    if(state.phase==='track'){
+      state.lane=(n-1)%3-1;
+      phase('switched');
+      $('#challenge').hidden=false;b.classList.add('correct');
+      air(.38,.35,430);air(.33,.27,360,.26);
+      const colour=colours[(n-1)%3];
+      notice((settings.trackMode==='colour'?colour[0].toUpperCase()+colour.slice(1)+' track ':'Track ')+n+'!',1.2);
+      say(settings.trackMode==='colour'?'The '+colour+' track!':'Track '+n+'!');
+    }else if(state.phase==='count'){
       phase('boarding');air(.9,.18,1350);
       const total=n+(n===1?' passenger':' passengers');
       notice(total+' aboard!',1.85+n*.32);say(total+'! All aboard!');
@@ -257,7 +504,7 @@
       say('Yes! Number '+n+'!');
     }
   }
-  $('#viewport').onpointerdown=e=>{
+  function countPassenger(e){
     if(state.phase!=='count'||paused())return;
     const index=world.hitPassenger(e.clientX,e.clientY);
     if(index<0||state.marked.has(index))return;
@@ -267,11 +514,17 @@
     $('#instruction').textContent='How many passengers?';
     note(390+count*54,.22,.13);say(String(count));
   };
+  function shoo(){
+    phase('shoo');
+    const kind=state.animal.kind;
+    setTimeout(()=>animalSound(kind),350);
+    notice(kind==='cow'?'Bye bye, cow!':'Bye bye, sheep!',2);
+    say(kind==='cow'?'Bye bye, cow!':'Bye bye, sheep!');
+  }
   function move(){
     state.view=chosenView;phase('move');power(2);
-    $('#frame').hidden=state.view===1;
-    $('#frame').className=state.view===2?'window':'';
-    notice(state.cleared?'Next stop · '+names[state.leg+1]:'Off we go!',2);
+    const clear=state.animal?.leg===state.leg&&state.animal.gone&&!state.cleared;
+    notice(state.lane!=null?'Next stop · '+names[state.leg+1]:state.cleared?'Junction ahead':clear?'The line is clear!':'Off we go!',1.7);
   }
   function award(){
     if(!settings.tickets.includes(state.n))settings.tickets.push(state.n);
@@ -296,13 +549,13 @@
     dial.save();dial.translate(200,200);
     dial.fillStyle='#111e25';dial.fillRect(-200,-200,400,400);
     dial.font='bold 25px Arial';dial.textAlign='center';dial.textBaseline='middle';
-    const angle=k=>(k/100*1.5-.75)*Math.PI;
-    for(let k=0;k<=100;k+=2){
+    const angle=k=>(k/140*1.5-.75)*Math.PI;
+    for(let k=0;k<=140;k+=2){
       const a=angle(k);
       dial.save();dial.rotate(a);
-      dial.fillStyle=k>80?'#ff7549':'#daf6f3';
+      dial.fillStyle=k>110?'#ff7549':'#daf6f3';
       dial.fillRect(-2,-174,4,k%10?11:22);dial.restore();
-      if(!(k%10)){
+      if(!(k%20)){
         dial.fillStyle='#deedee';dial.fillText(k,126*Math.sin(a),-126*Math.cos(a));
       }
     }
@@ -312,16 +565,28 @@
     dial.fillStyle='#73868b';dial.beginPath();dial.arc(0,0,19,0,Math.PI*2);dial.fill();dial.restore();
   }
   function travel(dt){
-    const target=(state.leg+(state.cleared?1:.5))*length,remaining=target-state.s;
-    const desired=Math.min([0,9,21][state.power],Math.sqrt(2*3.5*remaining));
+    const herd=state.animal?.leg===state.leg&&!state.animal.gone;
+    const stop=herd?'animal':!state.cleared?'signal':state.lane==null?'track':'count';
+    const target=state.leg*length+{animal:world.animalAt-17,signal:120,track:151,count:length}[stop];
+    if(!state.lights&&!state.tunnelHint&&state.s>world.tunnelAt-75&&state.s<world.tunnelAt){
+      state.tunnelHint=true;nudge('#lights',true);
+      notice('Tunnel ahead! Turn on the lights',3);say('A tunnel is coming. Turn on the lights!');
+    }
+    const remaining=target-state.s;
+    const desired=Math.min([0,8,train().speed/3.6][state.power],Math.sqrt(2*3.5*remaining));
     const v=state.speed+Math.max(-4.5*dt,Math.min(3.1*dt,desired-state.speed));
-    const prev=state.s;state.s+=(state.speed+v)*.5*dt;state.speed=v;
+    const prev=state.s;
+    state.s=world.advance(prev,(state.speed+v)*.5*dt,state.lane);
+    state.speed=v;
     if(Math.floor(prev/12)!==Math.floor(state.s/12)){
       air(.21,.19,310);air(.18,.14,450,.087);
+      if(train().model==='steam'){
+        air(.5,.27,690);air(.48,.23,575,.26);
+      }
     }
     if(state.s>=target-.045){
       state.s=target;state.speed=0;air(1.1,.18,840);
-      ask(state.cleared?'count':'signal');
+      ask(stop);
     }
     instruments();
     rolling(state.speed);
@@ -336,10 +601,12 @@
       state.pan*=spring;state.tilt*=spring;
     }
     if(messageTime>0 && (messageTime-=dt)<=0)notice('');
-    if(state.phase==='move')travel(dt);
-    else if(['green','depart'].includes(state.phase)&&state.elapsed>1.15)move();
+    if(state.walking)stepWalk(dt);
+    if(cruising())travel(dt);
+    else if(['green','depart','switched'].includes(state.phase)&&state.elapsed>1.15)move();
     else if(state.phase==='boarding'&&state.elapsed>2.05+state.n*.32)award();
-    const local=state.s-state.leg*length;
+    else if(state.phase==='shoo'&&state.elapsed>2.4){state.animal.gone=true;move()}
+    const local=inDepot()?0:state.s-state.leg*length;
     $('#progress').style.width=(100*local/length)+'%';
     $('#distance').textContent=local===0?'':local>=length?'Arrived':Math.ceil(length-local)+' m';
     world.render(state,clock);
@@ -347,15 +614,31 @@
   addEventListener('resize',()=>requestAnimationFrame(()=>{
     if(world&&playing()&&paused())world.render(state,clock);
   }));
+  addEventListener('keyup',e=>walkingKeys.delete(e.key.toLowerCase()));
   addEventListener('keydown',e=>{
     if(e.repeat||paused()||!playing())return;
-    if(e.key==='Escape'||e.key==='p'){e.preventDefault();pause()}
-    else if(/^[1-9]$/.test(e.key))answer(+e.key);
-    else if(e.key==='h')horn();
-    else if(e.key==='c')switchView();
-    else if(state.phase==='move'){
-      if(e.key==='ArrowUp')power(Math.min(2,state.power+1));
-      if(e.key==='ArrowDown')power(Math.max(0,state.power-1));
+    const k=e.key.toLowerCase();
+    if(inDepot()){
+      if(k==='escape')home();
+      if(k==='arrowright')selectTrain(state.train+1);
+      if(k==='arrowleft')selectTrain(state.train-1);
+      return;
+    }
+    if(state.walking && ['w','a','s','d','arrowleft','arrowright','arrowup','arrowdown'].includes(k)){
+      e.preventDefault();walkingKeys.add(k);return;
+    }
+    if(k==='e'||(k==='escape'&&state.walking))toggleWalk();
+    else if(k==='escape'||k==='p'){e.preventDefault();pause()}
+    else if(/^[1-9]$/.test(k))answer(+k);
+    else if(k==='h')horn();
+    else if(k==='b')bell();
+    else if(k==='l')headlights();
+    else if(k==='n')cycleTime();
+    else if(k==='m')toggleSnow();
+    else if(k==='c')switchView();
+    else if(cruising()){
+      if(k==='arrowup')power(Math.min(2,state.power+1));
+      if(k==='arrowdown')power(Math.max(0,state.power-1));
     }
   });
 })();

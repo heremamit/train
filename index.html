@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0c2235">
 <title>Number Express • Alpine Railway</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=6">
 <script>
   // Chrome blocks local image files as WebGL textures when opened directly from Finder.
   if(location.protocol==='file:'){
@@ -17,8 +17,10 @@
   }
 </script>
 <script defer src="assets/three-kit.js"></script>
-<script defer src="world.js?v=2"></script>
-<script defer src="game.js?v=3"></script>
+<script defer src="trains.js?v=6"></script>
+<script defer src="cab.js?v=6"></script>
+<script defer src="world.js?v=6"></script>
+<script defer src="game.js?v=6"></script>
 </head>
 <body>
 <svg aria-hidden="true" style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg">
@@ -35,6 +37,26 @@
 <symbol id="camera" viewBox="0 0 24 24"><path d="M2 8h5l2-4h6l2 4h5v12H2z"/><circle cx="12" cy="13" r="4"/></symbol>
 <symbol id="horn" viewBox="0 0 24 24"><path d="M2 10h6l9-5v14l-9-5H2zM8 10v4m13-5q2 3 0 6M4 14l2 6h3l-2-6"/></symbol>
 <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="walkIcon" viewBox="0 0 24 24"><circle cx="14" cy="4" r="2"/><path d="M6 12l2-3 5-1 3 4 4 1M13 8l-2 6 4 3 1 5M11 14l-3 6-4 2"/></symbol>
+<symbol id="chevron" viewBox="0 0 24 24"><path stroke-width="3" d="m9 5 7 7-7 7"/></symbol>
+<symbol id="lampIcon" viewBox="0 0 24 24"><path d="M11 5Q22 4 22 12Q22 20 11 19Q8 12 11 5ZM2 7h4M1 12h5M2 17h4"/></symbol>
+<symbol id="sunIcon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v2.5m0 16v2.5M1.5 12H4m16 0h2.5M4.6 4.6l1.8 1.8m11.2 11.2 1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/></symbol>
+<symbol id="sunsetIcon" viewBox="0 0 24 24"><path d="M6 17a6 6 0 0 1 12 0M2 17h20M5 21h14M12 3v4M4.2 9.2l1.8 1.8m12-1.8L19.8 9.2"/></symbol>
+<symbol id="moonIcon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/><path d="M17 3v3m-1.5-1.5h3"/></symbol>
+<symbol id="snowIcon" viewBox="0 0 24 24"><path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5M3 10.5l3.9-.7L5.6 6M21 13.5l-3.9.7 1.3 3.8M3 13.5l3.9.7L5.6 18M21 10.5l-3.9-.7L18.4 6"/></symbol>
+<symbol id="tr-electric" viewBox="0 0 24 24"><path style="fill:var(--paint)" d="M3 10h15l3 3v5H3z"/><path d="M8 10l3-4 3 4M8 4h6M6 13h3m3 0h3"/><circle cx="7" cy="20" r="1.6"/><circle cx="16" cy="20" r="1.6"/></symbol>
+<symbol id="tr-steam" viewBox="0 0 24 24"><path style="fill:var(--paint)" d="M2 6h7v4h11v8H2z"/><path style="fill:var(--paint)" d="M14 10V6h3v4"/><path d="M4 9h3"/><circle cx="5" cy="19.5" r="2"/><circle cx="11" cy="19.5" r="2"/><circle cx="17" cy="19.5" r="2"/></symbol>
+<symbol id="tr-bullet" viewBox="0 0 24 24"><path style="fill:var(--paint)" d="M2 9h12c4 0 7 3 8 8H2z"/><path d="M15 11.5l3 2.5M2 14.5h17"/><circle cx="6" cy="19.5" r="1.6"/><circle cx="15" cy="19.5" r="1.6"/></symbol>
+<symbol id="tr-diesel" viewBox="0 0 24 24"><path style="fill:var(--paint)" d="M2 7h8v4h11v7H2z"/><path d="M4.5 10h3M13 14.5h5"/><circle cx="6" cy="20" r="1.6"/><circle cx="16" cy="20" r="1.6"/></symbol>
+<symbol id="tr-metro" viewBox="0 0 24 24"><rect style="fill:var(--paint)" x="2" y="7" width="20" height="11" rx="2"/><path d="M5 10.5h3m2.5 0h3m2.5 0h3"/><circle cx="6" cy="20" r="1.6"/><circle cx="18" cy="20" r="1.6"/></symbol>
+<symbol id="tr-tram" viewBox="0 0 24 24"><rect style="fill:var(--paint)" x="3" y="9" width="18" height="9" rx="3"/><path d="M12 9V6l4-3M6 12.5h3m3 0h3"/><circle cx="7" cy="20" r="1.6"/><circle cx="17" cy="20" r="1.6"/></symbol>
+<symbol id="tr-plough" viewBox="0 0 24 24"><path style="fill:var(--paint)" d="M2 7h7v4h9v7H2z"/><path style="fill:var(--paint)" d="M18 11l4 8h-4z"/><path d="M5 7V4.5M4 10h3"/><circle cx="6" cy="20" r="1.6"/><circle cx="14" cy="20" r="1.6"/></symbol>
+<symbol id="tr-maglev" viewBox="0 0 24 24"><path style="fill:var(--paint)" d="M2 9h11c5 0 8 3 9 7H2z"/><path d="M14.5 11l3 2.5M4 19.5h4m3 0h4m3 0h3"/></symbol>
+<symbol id="tr-rescue" viewBox="0 0 24 24"><rect style="fill:var(--paint)" x="2" y="9" width="20" height="9" rx="2"/><path d="M10 9V7h4v2M8 5.5 7 4m9 1.5L17 4M12 4.5V3M12 11.5v3m-1.5-1.5h3M4.5 12.5h3m9 0h3"/><circle cx="6" cy="20" r="1.6"/><circle cx="18" cy="20" r="1.6"/></symbol>
+<symbol id="tr-rack" viewBox="0 0 24 24"><rect style="fill:var(--paint)" x="2" y="5" width="19" height="11" rx="2"/><path d="M5 8.5h3m2.5 0h3m2.5 0h2"/><circle cx="6" cy="19" r="1.6"/><circle cx="16" cy="19" r="2.2"/><path d="M16 15.3v1m0 5.4v1m-3.7-3.7h1m5.4 0h1"/></symbol>
+<symbol id="tr-toy" viewBox="0 0 24 24"><path style="fill:var(--paint)" d="M3 8h6v4h10v6H3z"/><path style="fill:var(--paint)" d="M13 12V8l-1-2h4l-1 2v4"/><path d="M5 10.5h2"/><circle cx="18.5" cy="3" r="1.4"/><circle cx="6" cy="19.5" r="2"/><circle cx="11" cy="19.5" r="2"/><circle cx="16" cy="19.5" r="2"/></symbol>
+<symbol id="tr-double" viewBox="0 0 24 24"><rect style="fill:var(--paint)" x="2" y="4" width="20" height="14" rx="2"/><path d="M5 8h3m2.5 0h3m2.5 0h3M5 12.5h3m2.5 0h3m2.5 0h3"/><circle cx="6" cy="20" r="1.6"/><circle cx="18" cy="20" r="1.6"/></symbol>
+<symbol id="bellIcon" viewBox="0 0 24 24"><path d="M5 10a7 7 0 0 1 14 0l2 7H3zM10 21q2 2 4 0M12 1v2"/></symbol>
 </defs></svg>
 <main id="home">
   <div class="brand"><span><svg><use href="#train"/></svg></span>Alpine Railway</div>
@@ -53,6 +75,20 @@
 </main>
 <section id="ride" hidden aria-label="Drive the train">
   <div id="viewport"></div>
+  <section id="depot" hidden aria-label="Choose your train">
+    <button id="back" class="round" aria-label="Back to main menu"><svg><use href="#close"/></svg></button>
+    <h2>Choose your train</h2>
+    <div id="selection">
+      <div class="engineRow">
+        <button class="round" id="previous" aria-label="Previous train"><svg><use href="#chevron"/></svg></button>
+        <div aria-live="polite"><strong id="engineName"></strong><span id="engineInfo"></span></div>
+        <button class="round" id="following" aria-label="Next train"><svg><use href="#chevron"/></svg></button>
+      </div>
+      <div id="fleet"></div>
+      <div id="coaches" role="group" aria-label="How many coaches"><span>Coaches</span><button data-coaches="1">1</button><button data-coaches="2">2</button><button data-coaches="3">3</button></div>
+      <button id="driveTrain" class="primary"><svg><use href="#play"/></svg>Drive this train</button>
+    </div>
+  </section>
   <div id="frame" hidden><div></div><canvas width="400" height="400" id="dial"></canvas></div>
   <div class="tools left">
     <button id="break" class="round" aria-label="Pause"><svg><use href="#pause"/></svg></button>
@@ -66,7 +102,26 @@
     <div id="speed"><strong>0</strong> km/h</div>
     <div id="throttle"><button data-power="0">Brake</button><button data-power="1">Slow</button><button data-power="2">Go</button></div>
   </div>
+  <div id="extras" hidden>
+    <button class="round" id="lights" title="Headlights (L)" aria-label="Headlights" aria-pressed="true"><svg><use href="#lampIcon"/></svg></button>
+    <button class="round" id="bell" title="Ring bell (B)" aria-label="Ring bell"><svg><use href="#bellIcon"/></svg></button>
+    <button class="round" id="sky" title="Day, sunset or night (N)" aria-label="Change time of day"><svg><use href="#sunIcon"/></svg></button>
+    <button class="round" id="snow" title="Snow (M)" aria-label="Snow" aria-pressed="false"><svg><use href="#snowIcon"/></svg></button>
+  </div>
+  <div id="cabTools" hidden>
+    <div id="arrows">
+      <button data-walk="w" aria-label="Walk forward"><svg><use href="#chevron"/></svg></button>
+      <button data-walk="a" aria-label="Walk left"><svg><use href="#chevron"/></svg></button>
+      <button data-walk="s" aria-label="Walk backward"><svg><use href="#chevron"/></svg></button>
+      <button data-walk="d" aria-label="Walk right"><svg><use href="#chevron"/></svg></button>
+    </div>
+    <div id="walkMenu">
+      <button id="faceFront" class="glass">Look ahead</button>
+      <button id="leave" class="glass">Exit walk</button>
+    </div>
+  </div>
   <div id="switches">
+    <button id="walk" class="round" aria-label="Walk inside the engine" title="Walk inside the engine (E)"><svg><use href="#walkIcon"/></svg>Walk</button>
     <button id="view" class="round" aria-label="Change view"><svg><use href="#camera"/></svg></button>
     <button id="toot" class="round" aria-label="Sound the horn"><svg><use href="#horn"/></svg></button>
   </div>

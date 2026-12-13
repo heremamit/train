@@ -143,8 +143,117 @@ body.playing #settings{display:none}
 #frame.window{border:3vw solid #ddc9ab;box-shadow:0 0 0 10vw #ddc9ab,inset 0 0 0 9px #151f28,inset 0 0 40px #07162377}
 .window div{display:none}
 #digit:empty{display:none}
-#dial{display:none}
+#frame #dial{display:none}
 @media(min-width:930px) and (min-height:560px) and (min-aspect-ratio: 6/5){
  #frame:not(.window) div{height:18%;clip-path:polygon(0 56%,8% 52%,15% 1%,30% 1%,36% 20%,80% 20%,91% 54%,100% 56%,100% 100%,0 100%);background:linear-gradient(#44525a,#172332 5%,#101c25 12%,#35424c 18%,#0f1e2a 27%,#36434a 100%)}
  #frame:not(.window) #dial{display:block;position:absolute;bottom:-1.5%;left:22.5%;transform:translateX(-50%);width:15vh;border-radius:50%;border:.6vh solid #10161b;box-shadow:0 0 0 2px #5c6b72,0 3px 9px #000}
+}
+
+/* Train selection */
+#depot{position:absolute;inset:0;pointer-events:none;background:linear-gradient(#061b32a6,transparent 22%,transparent 46%,#021528b3 71%,#05172bea);text-align:center}
+#depot button{pointer-events:auto}
+#depot h2{margin:var(--edge) auto 0;font-size:clamp(34px,5.6vh,70px);color:white;line-height:52px;text-shadow:0 3px 9px #0129}
+#back{position:absolute;top:var(--edge);left:3vw}
+#selection{position:absolute;width:min(760px,95%);left:50%;transform:translateX(-50%);bottom:4vh;display:grid;gap:clamp(12px,2.4vh,28px);justify-items:center}
+.engineRow{display:flex;align-items:center;justify-content:space-between;width:min(100%,470px);text-shadow:0 2px 9px #00152d}
+#previous svg,[data-walk="a"] svg{rotate:180deg}
+#engineName{display:block;font:italic 800 clamp(34px,5.6vh,70px)/1 Barlow,sans-serif;text-transform:uppercase}
+#engineInfo{display:block;font-size:clamp(15px,2vh,22px);color:var(--gold);margin-top:.3em}
+#fleet{display:grid;width:100%;grid-template-columns:repeat(6,1fr);gap:9px}
+#fleet button{white-space:nowrap}
+#fleet button{padding:.7em .35em;background:#0c2137e6;border:2px solid #ffffff42;color:white;border-radius:16px;font-size:clamp(15px,1.33vw,20px)}
+#fleet button{gap:.4em}
+#fleet svg{width:1.55em;height:1.55em;stroke-width:1.6}
+#fleet button[aria-pressed=true]{border-color:var(--gold);background:#fff4cb;color:var(--night)}
+#driveTrain{height:clamp(52px,7vh,70px);padding-inline:2em}
+#extras{display:flex;gap:12px;position:absolute;left:3.5vw;bottom:6vh;flex-direction:column}
+#extras .round{background:#0c2239dc;width:54px;height:54px;font-size:21px}
+#lights[aria-pressed=true]{color:var(--gold);border-color:var(--gold)}
+#switches #walk{flex-direction:column;gap:0;font-size:14px}
+#walk svg{width:1.8em;height:1.8em}
+#arrows{position:absolute;left:3.6vw;bottom:5vh;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;touch-action:none}
+#arrows button{width:clamp(44px,5vw,64px);aspect-ratio:1;border:1px solid #ffffff87;background:#0c2137ca;border-radius:16px;touch-action:none;font-size:21px}
+#arrows button:active{background:#ffc72e;color:#172639}
+[data-walk="w"]{grid-column:2}
+[data-walk="a"]{grid-column:1}
+[data-walk="w"] svg{rotate:-90deg}
+[data-walk="s"] svg{rotate:90deg}
+#walkMenu{position:absolute;top:calc(var(--edge) + 74px);right:3vw;display:flex;gap:9px}
+#walkMenu button{border-radius:20px;padding:.58em 1em;font-size:16px;background:#0a2035e6}
+#walkMenu #leave{background:var(--gold);color:var(--night)}
+.junction #choices button{display:flex;flex-direction:column;gap:0;line-height:.93;height:1.9em}
+.junction #choices button:before{content:attr(data-direction);font-size:.48em;line-height:1.1}
+@media(max-width:800px),(max-height:600px){
+ #extras .round{width:42px;height:42px;font-size:17px}
+ #extras{gap:10px}
+ #switches #walk{width:48px;height:48px;font-size:11px}
+ #switches{align-items:center}
+ #walkMenu{top:calc(var(--edge) + 56px);gap:7px}
+ #walkMenu button{font-size:13px}
+ #depot h2{font-size:30px;line-height:42px}
+ #fleet button{font-size:15px;padding:.55em .25em}
+ #fleet{gap:6px}
+ #arrows button{width:43px;border-radius:12px}
+}
+@media(max-width:670px) and (orientation:portrait){
+ #fleet{grid-template-columns:repeat(3,1fr);max-width:410px}
+ #selection{width:92%;gap:1.9vh}
+ #depot h2{margin-top:calc(var(--edge) + 54px);font-size:36px}
+ #engineName{font-size:clamp(28px,8.4vw,42px)}
+ #extras{bottom:33%}
+ .walking #switches,.walking #arrows{bottom:calc(6vh + 70px)}
+ .walking #notice{top:25%;font-size:15px}
+}
+@media(max-height:600px) and (orientation:landscape){
+ #selection{width:95%;grid-template-columns:1fr auto;grid-template-rows:auto auto;gap:10px;bottom:3vh}
+ .engineRow{grid-column:1/-1;width:min(350px,95%)}
+ #engineName{font-size:30px}
+ #engineInfo{font-size:14px;margin-top:.08em}
+ #fleet button{font-size:13px;gap:.3em;border-radius:11px}
+ #driveTrain{height:40px;font-size:15px;border-radius:12px;padding:0 15px}
+ #walkMenu{flex-direction:column}
+ #walkMenu button{padding:.4em .7em}
+ #arrows{gap:3px}
+ #arrows button{width:36px}
+ .walking #notice{font-size:14px}
+}
+@media(max-width:680px) and (orientation:landscape){
+ #fleet svg{width:1.3em;height:1.3em}
+ #fleet button{font-size:11px}
+ #driveTrain{font-size:13px}
+ #arrows button{width:32px}
+}
+
+.junction #notice{top:10%}
+@media(max-height:600px) and (orientation:landscape){
+ .junction #notice{top:2.5vh;padding:5px 12px;font-size:15px}
+}
+
+/* Coach picker, coloured junction tracks, animal stop and attention pulses */
+#coaches{display:flex;align-items:center;gap:8px;background:#0c2137e6;border:2px solid #ffffff42;border-radius:18px;padding:5px 6px 5px 16px}
+#coaches span{font-size:clamp(14px,1.2vw,18px);margin-right:4px}
+#coaches button{width:46px;height:40px;border-radius:12px;background:#213e58;font-size:22px}
+#coaches [aria-pressed=true]{background:var(--gold);color:var(--night)}
+.junction #choices .lane0{background:#e8463c;color:#fff;box-shadow:0 6px #a3261d,0 10px 25px #03111e66}
+.junction #choices .lane1{background:#2f80e6;color:#fff;box-shadow:0 6px #1b52a0,0 10px 25px #03111e66}
+.junction #choices .lane2{background:#26a955;color:#fff;box-shadow:0 6px #157036,0 10px 25px #03111e66}
+.junction #choices .correct{outline:6px solid #fff;outline-offset:2px}
+#shoo{width:auto!important;padding:0 .6em;background:var(--gold)!important;color:var(--night)!important;box-shadow:0 6px #c5780c,0 10px 25px #03111e66!important;animation:pulse 1s infinite}
+#shoo svg{width:1.1em;height:1.1em}
+#snow[aria-pressed=true]{color:#bfe9ff;border-color:#bfe9ff}
+.nudge{animation:pulse 1s infinite;border-color:var(--gold)!important;color:var(--gold)}
+#switches #toot.nudge{color:var(--night)}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 #ffcd36cc}50%{box-shadow:0 0 0 14px #ffcd3600}}
+@media(prefers-reduced-motion:reduce){.nudge,#shoo{animation:none}}
+@media(max-width:800px),(max-height:600px){
+ #coaches button{width:38px;height:32px;font-size:17px}
+ #fleet button{white-space:normal}
+}
+@media(max-height:600px) and (orientation:landscape){
+ #fleet{grid-template-columns:repeat(6,1fr)}
+ #coaches{padding:3px 4px 3px 10px}
+}
+@media(max-height:600px) and (orientation:landscape){
+ #fleet{grid-row:2/span 2}
+ #coaches,#driveTrain{grid-column:2}
 }
