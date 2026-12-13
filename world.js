@@ -146,6 +146,71 @@ function alpineWorld(host, names, length) {
   const treePlane=new T.PlaneGeometry(1,1);treePlane.translate(0,.5,0);
   const treeTemp=new T.Object3D();
   const onTrack=(s,[x,y])=>[xAt(s)+x*cos(yaw(s)),y,-s-x*sin(yaw(s)),x/3,s/3];
+  const entrance=length*2+48,exit=length*2+116;
+  const inTunnel=s=>s>=entrance && s<=exit;
+  const tunnel=group(scene);
+  const blocks=draw(512,512,(c,w,h)=>{
+    c.fillStyle='#414145';c.fillRect(0,0,w,h);
+    for(let row=0;row<8;row++)for(let col=-1;col<5;col++){
+      const x=col*128+row%2*64,y=row*64;
+      c.fillStyle='hsl(35,6%,'+(42+rand()*15)+'%)';c.fillRect(x+2,y+2,125,61);
+      c.fillStyle='#ffffff30';c.fillRect(x+4,y+3,119,3);
+    }
+    for(let i=0;i<20000;i++){
+      c.fillStyle=rand()>.5?'#ffffff19':'#00000025';
+      c.fillRect(rand()*w,rand()*h,rand()*7,rand()*4);
+    }
+  });
+  blocks.wrapS=blocks.wrapT=T.RepeatWrapping;
+  const stone=paint(0xffffff,{map:blocks,side:T.DoubleSide});
+  const lining=paint(0x676572,{map:blocks,side:T.DoubleSide});
+  // Sweep the vaulted lining and the hillside along the same curve as the rails.
+  const vault=[[-4.65,-.45,0]];
+  for(let i=0;i<=32;i++){
+    const a=PI*i/32;
+    vault.push([-4.65*cos(a),3.4+4.65*sin(a),3.85+4.65*a]);
+  }
+  vault.push([4.65,-.45,7.7+4.65*PI]);
+  strip(tunnel,lining,entrance,exit,1,vault.slice().reverse(),(s,v)=>{
+    const [x,y,z]=onTrack(s,v);
+    return [x,y,z,v[2]/4,s/4];
+  });
+  strip(tunnel,ground,entrance,exit,1,[-31,-19,-11,-6,0,6,11,19,31],(s,x)=>{
+    const rise=smooth(s,entrance,entrance+18)*smooth(exit-s,0,18);
+    const y=(9.2+rise*(9+3*sin(s*.2+x*.07)))*(1-smooth(abs(x),6,31))-.5;
+    return onTrack(s,[x,y]);
+  });
+  for(const s of [entrance,exit]){
+    const portal=along(group(tunnel),s);
+    // Fill the rock face between the arch and the grass above it.
+    strip(portal,stone,0,1,1,vault.slice(1,-1),(row,[x,y])=>{
+      const h=row?9:y;
+      return [x,h,0,x/4,h/4];
+    });
+    for(const side of [-1,1]){
+      strip(portal,stone,0,1,1,[4.65,6,11,19,31],(row,d)=>{
+        const h=row?9*(1-smooth(d,6,31)):-1;
+        return [d*side,h,0,d/4,h/4];
+      });
+      box(portal,concrete,side*4.95,1.46,0,.6,3.94,1);
+    }
+    box(portal,concrete,0,9,0,13,.44,1.1);
+    for(let i=0;i<24;i++){
+      const a=(i+.5)*PI/24;
+      box(portal,concrete,4.95*cos(a),3.4+4.95*sin(a),0,.6,.637,1).rotation.z=a;
+    }
+  }
+  for(let s=entrance+4;s<exit;s+=8){
+    const fittings=along(group(tunnel),s);
+    for(const side of [-1,1]){
+      box(fittings,iron,side*4.44,3.66,0,.32,.29,1.96);
+      box(fittings,chalk,side*4.24,3.66,0,.1,.16,1.74);
+      box(fittings,iron,side*4.3,-.04,0,.85,.52,8.2);
+    }
+  }
+  batch(tunnel);
+  const headlights=new T.SpotLight(0xffedc4,0,38,.7,.75,1.5);
+  scene.add(headlights,headlights.target);
   const water=mesh(scene,new T.PlaneGeometry(360,370,100,110),paint(0x299ab0,{roughness:.32,flatShading:true}),60,-6,-454,false);
   water.rotation.x=-PI/2;
   const wp=water.geometry.attributes.position;
@@ -170,6 +235,7 @@ function alpineWorld(host, names, length) {
       const s=lo+rand()*54,x=(i%2?1:-1)*(6+pow(rand(),1.55)*144);
       const y=height(s,x);
       if(y<-3 || x>0 && x<11 || abs(x)<19 && names.some((_,j)=>abs(s-j*length+18)<48))continue;
+      if(s>entrance-14 && s<exit+14 && abs(x)<25)continue;
       const h=min(1,abs(x)/15)*(7+rand()*13);
       trees.push([xAt(s)+x,y-.4,-s,h,.68+rand()*.48]);
     }
@@ -287,7 +353,7 @@ function alpineWorld(host, names, length) {
   });
   for(let k=0;k<22;k++){
     const s=rand()*end,x=(k%2?1:-1)*(20+rand()*35);
-    if(height(s,x)<0)continue;
+    if(height(s,x)<0 || (s>entrance-20 && s<exit+20))continue;
     const village=group(scene,xAt(s)+x,height(s,x)-1.5,-s);
     village.rotation.y=rand()*PI;house(village,0,0,0,1+rand()*.9);batch(village);
   }
@@ -518,7 +584,9 @@ function alpineWorld(host, names, length) {
       look.set(xAt(s+15)-focus*1.4,2.28,-s-15);
     }else{
       const a=yaw(s), wide=min(zoom,1.35);
-      from.set(xAt(s)+cos(a)*5.8-sin(a)*8*wide,3.6+wide,-s-sin(a)*5.8-cos(a)*8*wide);
+      const inset=smooth(s,entrance-38,entrance-15)*(1-smooth(s,exit+7,exit+26));
+      const ahead=s+8*wide, offset=5.8-3.34*inset;
+      from.set(xAt(ahead)+cos(a)*offset,3.6+wide-inset,-ahead-sin(a)*offset);
       look.set(xAt(s-4),1.94,-s+4);
     }
     cab.visible=cabView;
@@ -533,8 +601,11 @@ function alpineWorld(host, names, length) {
     }
     sky.position.copy(from);sky.position.y+=245;
     const center=xAt(s);
+    headlights.position.set(center,1.85,-s-.45);
+    headlights.target.position.set(xAt(s+12),.35,-s-12);
+    headlights.intensity=380*smooth(s,entrance-30,entrance)*(1-smooth(s,exit-4,exit+6));
     sun.position.set(center+42,55,-s-36);sun.target.position.set(center,0,-s);
     renderer.render(scene,camera);
   }
-  return {render,setNumber,hitPassenger};
+  return {render,setNumber,hitPassenger,inTunnel};
 }

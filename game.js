@@ -44,7 +44,7 @@
   function rolling(v){
     if(!ctx)return;
     const t=ctx.currentTime;
-    echo.gain.setTargetAtTime(world?.inTunnel(state.s)?1:0,t,.16);
+    echo.gain.setTargetAtTime(world?.inTunnel?.(state.s)?1:0,t,.16);
     wind.gain.setTargetAtTime(v*.014,t,.12);filter.frequency.setTargetAtTime(180+v*23,t,.12);
     whine.gain.setTargetAtTime(Math.min(.047,v*.005),t,.08);motor.frequency.setTargetAtTime(54+v*5.6,t,.12);
   }
