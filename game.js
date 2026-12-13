@@ -4,7 +4,7 @@
   const length=1200;
   let names=routes.valley;
   const key='alpineRailway.v1';
-  const settings={subject:'numbers',english:{tickets:[],range:0},hindi:{tickets:[],range:0},tickets:[],sound:true,speech:true,range:0,train:0,trackMode:'number',coaches:3,time:0,snow:false,route:'valley'};
+  const settings={ride:'train',plane:0,subject:'numbers',english:{tickets:[],range:0},hindi:{tickets:[],range:0},tickets:[],sound:true,speech:true,range:0,train:0,trackMode:'number',coaches:3,time:0,snow:false,route:'valley'};
   try { Object.assign(settings,JSON.parse(localStorage.getItem(key))); } catch {}
   // Older saves stored a single free-choice switch for the junction.
   if('freeTracks' in settings){if(settings.freeTracks)settings.trackMode='free';delete settings.freeTracks}
@@ -19,6 +19,8 @@
     hindi:{title:'हिन्दी',unit:'Hindi letters',items:
       'अ आ इ ई उ ऊ ऋ ए ऐ ओ औ अं अः क ख ग घ ङ च छ ज झ ञ ट ठ ड ढ ण त थ द ध न प फ ब भ म य र ल व श ष स ह क्ष त्र ज्ञ श्र'.split(' ')}
   };
+  const flying=()=>settings.ride==='flight';
+  const fleet=()=>flying()?aircraft:trains;
   const letters=()=>settings.subject!=='numbers';
   const hindi=()=>settings.subject==='hindi';
   const subject=()=>subjects[settings.subject];
@@ -29,11 +31,34 @@
     document.querySelectorAll('[data-subject]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.subject===settings.subject));
     $('#subjectTitle').textContent=subject().title;
     $('#subjectTitle').lang=hindi()?'hi':'en';
-    $('#tagline').textContent='Drive the train. Collect '+subject().unit+'.';
-    document.title=subject().title+' Express • Alpine Railway';
+    $('#tagline').textContent=(flying()?'Fly the plane. Collect ':'Drive the train. Collect ')+subject().unit+'.';
+    document.title=subject().title+' Express • '+(flying()?'Alpine Air':'Alpine Railway');
     $('#choices').lang=$('#digit').lang=hindi()?'hi':'en';
   }
-  selectSubject(settings.subject);
+  function setRide(ride){
+    settings.ride=ride;
+    const fly=flying();
+    document.body.classList.toggle('flying',fly);
+    document.querySelectorAll('[data-ride]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ride===ride));
+    $('.brand b').textContent=fly?'Alpine Air':'Alpine Railway';
+    $('.brand use').setAttribute('href',fly?'#aircraft':'#train');
+    $('#start span').textContent=fly?'Start flight':'Start ride';
+    $('#driveTrain span').textContent=fly?'Fly this plane':'Drive this train';
+    $('#depot h2').textContent=fly?'Choose your plane':'Choose your train';
+    for(const [id,label] of Object.entries({
+      ride:fly?'Fly the plane':'Drive the train',depot:$('#depot h2').textContent,
+      previous:fly?'Previous plane':'Previous train',following:fly?'Next plane':'Next train',
+      gasPedal:fly?'Increase thrust':'Accelerator pedal',brakePedal:fly?'Slow down':'Brake pedal',
+      lights:fly?'Landing lights':'Headlights'
+    }))$('#'+id).setAttribute('aria-label',label);
+    $('#lights').title=fly?'Landing lights (L)':'Headlights (L)';
+    $('#gasPedal span').textContent=fly?'Thrust':'Go';
+    $('#brakePedal span').textContent=fly?'Slow':'Brake';
+    $('#altitude').hidden=!fly;
+    selectSubject(settings.subject);
+  }
+  setRide(flying()?'flight':'train');
+  document.querySelectorAll('[data-ride]').forEach(b=>b.onclick=()=>{setRide(b.dataset.ride);persist()});
   document.querySelectorAll('[data-subject]').forEach(b=>b.onclick=()=>{
     selectSubject(b.dataset.subject);persist();
   });
@@ -53,7 +78,7 @@
   const walkingKeys=new Set();
   const inDepot=()=>state.phase==='depot';
   const cruising=()=>state.phase==='move';
-  const train=()=>trains[state.train];
+  const vehicle=()=>fleet()[flying()?state.plane:state.train];
   const panel=$('#panel');
   const playing=()=>state.phase!=='home';
   const question=()=>['signal','platform','track','count'].includes(state.phase);
@@ -93,6 +118,13 @@
     if(!ctx)return;
     const t=ctx.currentTime;
     echo.gain.setTargetAtTime(world?.inTunnel?.(state.s)?1:0,t,.16);
+    if(flying()){
+      const power=Math.min(1,v/75);
+      wind.gain.setTargetAtTime(power*.26,t,.25);filter.frequency.setTargetAtTime(400+power*1400,t,.2);
+      whine.gain.setTargetAtTime(power*.043,t,.26);
+      motor.frequency.setTargetAtTime((vehicle()?.prop?47:126)*(1+power*1.4),t,.29);
+      return;
+    }
     // Rumble and wind level off at high speed so a 400 km/h maglev stays pleasant to hear.
     wind.gain.setTargetAtTime(Math.min(.32,v*.014),t,.12);filter.frequency.setTargetAtTime(180+Math.min(v,60)*23,t,.12);
     whine.gain.setTargetAtTime(Math.min(.047,v*.005),t,.08);motor.frequency.setTargetAtTime(54+Math.min(v,40)*5.6+Math.max(0,v-40)*2,t,.12);
@@ -115,7 +147,8 @@
   // Each engine has its own voice: a horn chord, steam whistle, tram bell, maglev chime or siren.
   function horn(){
     if(!playing()||paused())return;
-    const pitch=train().tone,kind=train().horn;
+    if(flying())return;
+    const pitch=vehicle().tone,kind=vehicle().horn;
     if(kind==='bell')bell();
     else if(kind==='whistle'){
       for(const [hz,delay,length] of [[pitch,0,.42],[pitch*1.19,.05,.42],[pitch,.5,.75],[pitch*1.19,.55,.75]])note(hz,length,.07,delay,'sine');
@@ -167,7 +200,7 @@
     nudge('#lights',false);
     note(440,.08,.065);
     const dark=state.tunnelHint&&state.s<world.tunnelAt+70 || settings.time===2;
-    notice(state.lights?(dark?'Now we can see!':'Headlights on'):'Headlights off',1.2);
+    notice(flying()?'Landing lights '+(state.lights?'on':'off'):state.lights?(dark?'Now we can see!':'Headlights on'):'Headlights off',1.2);
     if(state.lights&&dark)say('Now we can see!');
   }
   // Time of day and snow apply to the ride straight away and are remembered.
@@ -221,13 +254,17 @@
     items.map(item=>'<b class="'+(progress().tickets.includes(item)?'won':'')+'">'+item+'</b>').join('')+'</div>';
   const score=()=>'<p>'+progress().tickets.length+' of '+subject().items.length+' '+subject().unit+' collected</p>';
   $('#collection').onclick=()=>{
-    dialog('My tickets',score()+grid(subject().items)+action('again','Start ride',true));
+    dialog('My tickets',score()+grid(subject().items)+action('again',$('#start span').textContent,true));
     $('#again').onclick=start;
   };
   $('#help').onclick=()=>{
     const activity=letters()?'At the station, tap the passenger carrying the letter on your ticket, or pick the matching letter below.':
       'At the station, count people and animals together, then choose the total.';
-    dialog('How to play','<p>Choose Numbers, English or हिन्दी on the main menu. Pick a train and its coaches, then match the platform sign.</p><p>Hold the green pedal to speed up and the red pedal to brake. The train stops at signals and stations by itself. Match the signal, then choose the requested track. Toot the horn if an animal blocks the line!</p><p>Pick Mountain for a steeper ride. Switch on the lights before the tunnel. Try day, sunset, night and snow with the buttons on the left.</p><p>'+activity+' Earn a ticket at each stop.</p>'+action('again','Start ride',true));
+    if(flying()){
+      dialog('How to fly','<p>Pick a plane and match your gate sign. Hold Thrust to speed up or Slow to ease off. Your plane takes off and lands automatically.</p><p>Match the sky marker and choose a runway by tapping its sign or the matching button. Use the camera for cockpit, outside and wing views.</p><p>'+activity+' Your tickets count on both trains and flights.</p>'+action('again','Start flight',true));
+      $('#again').onclick=start;return;
+    }
+    dialog('How to play','<p>Choose Numbers, English or हिन्दी on the main menu. Pick a train and its coaches, then match the platform sign.</p><p>Hold the green pedal to speed up and the red pedal to brake. The train stops at signals and stations by itself. Match the signal, then choose the requested track. Toot the horn if an animal blocks the line!</p><p>Pick Mountain for a steeper ride. Switch on the lights before the tunnel. Try day, sunset, night and snow with the buttons on the left.</p><p>'+activity+' Earn a ticket at each stop.</p>'+action('again',$('#start span').textContent,true));
     $('#again').onclick=start;
   };
   $('#settings').onclick=()=>{
@@ -235,7 +272,7 @@
       action('route','')+action('timeOfDay','')+action('snowfall','')+
       action('done','Done',true)+'<a href="numbers.html">Classic number trains and planes ↗</a>');
     function show(){
-      $('#tracks').textContent='Tracks · '+{number:letters()?'Match a letter':'Match a number',colour:'Match a colour',free:'Free choice'}[settings.trackMode];
+      $('#tracks').textContent=(flying()?'Runways · ':'Tracks · ')+{number:letters()?'Match a letter':'Match a number',colour:'Match a colour',free:'Free choice'}[settings.trackMode];
       $('#timeOfDay').textContent='Time · '+times[settings.time];
       $('#route').textContent='Route · '+(settings.route==='mountain'?'Mountain':'Valley');
       $('#snowfall').textContent='Snow '+(settings.snow?'on':'off');
@@ -276,16 +313,19 @@
     if(window.offlineReady)await window.offlineReady;
     if(hindi())await document.fonts.load('800 138px Devanagari','अ').catch(()=>{});
     if(playing())return;
-    if((!world||world.route!==settings.route)&&!buildWorld())return;
+    if((!world||world.route!==settings.route||!!world.flying!==flying())&&!buildWorld())return;
     markRoute();
     state.train=trains[settings.train]?settings.train:0;
+    state.plane=aircraft[settings.plane]?settings.plane:0;
+    state.departureLane=0;
+    buildPicker();
     state.lights=settings.time!==0;state.view=0;state.s=-89;state.leg=0;state.n=1;state.speed=0;
     state.lane=null;state.walking=false;state.cleared=false;state.animal=null;state.tunnelHint=false;
     state.coaches=settings.coaches;
     $('#lights').setAttribute('aria-pressed',state.lights);nudge('#lights',false);
     weather();coachCount(settings.coaches,false);
     $('#home').hidden=true;$('#ride').hidden=false;document.body.classList.add('playing');
-    phase('depot');selectTrain(state.train);
+    phase('depot');selectVehicle(flying()?state.plane:state.train);
     last=performance.now();frame=requestAnimationFrame(loop);
   }
   // The valley and mountain routes are separate scenes. Switching builds the other one.
@@ -294,10 +334,10 @@
     names=routes[settings.route];
     try{
       world?.dispose();world=null;
-      world=alpineWorld($('#viewport'),names,length,settings.route);
+      world=alpineWorld($('#viewport'),names,length,settings.route,flying());
     }catch(e){
       console.error(e);
-      dialog('Train unavailable','<p>The 3D ride needs WebGL. Try a browser with hardware acceleration.</p><a href="numbers.html">Classic number game ↗</a>');
+      dialog(flying()?'Flight unavailable':'Train unavailable','<p>The 3D ride needs WebGL. Try a browser with hardware acceleration.</p><a href="numbers.html">Classic number game ↗</a>');
       return false;
     }
     weather();markRoute();
@@ -310,21 +350,29 @@
     if(settings.route===b.dataset.route)return;
     settings.route=b.dataset.route;persist();
     buildWorld();note(settings.route==='mountain'?330:523,.18,.07);
+    if(flying())return say(settings.route==='mountain'?'Mountain flight!':'Valley flight!');
     say(settings.route==='mountain'?'Mountain mode! The train will climb up high.':'Valley ride!');
   });
-  function selectTrain(index){
-    state.train=(index+trains.length)%trains.length;
-    $('#engineName').textContent=train().name;
-    $('#engineInfo').textContent=train().type+'  ·  '+train().speed+' km/h';
-    $('#fleet').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===state.train));
-    note(440+24*state.train,.1,.05);
+  function selectVehicle(index){
+    const options=fleet(),i=(index+options.length)%options.length;
+    if(flying())state.plane=i;else state.train=i;
+    const choice=options[i];
+    $('#engineName').textContent=choice.name;
+    $('#engineInfo').textContent=choice.type+'  ·  '+choice.speed+' km/h';
+    $('#fleet').querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',j===i));
+    note(440+24*i,.1,.05);
   }
-  trains.forEach((spec,i)=>{
-    const button=document.createElement('button');
-    button.innerHTML='<svg aria-hidden="true"><use href="#tr-'+spec.icon+'"/></svg><span>'+spec.type+'</span>';
-    button.style.setProperty('--paint','#'+spec.color.toString(16).padStart(6,'0'));
-    button.onclick=()=>selectTrain(i);$('#fleet').append(button);
-  });
+  function stepVehicle(step){selectVehicle((flying()?state.plane:state.train)+step)}
+  function buildPicker(){
+    $('#fleet').replaceChildren();
+    fleet().forEach((spec,i)=>{
+      const button=document.createElement('button');
+      const icon=flying()?'aircraft':'tr-'+spec.icon;
+      button.innerHTML='<svg aria-hidden="true"><use href="#'+icon+'"/></svg><span>'+spec.type+'</span>';
+      button.style.setProperty('--paint','#'+spec.color.toString(16).padStart(6,'0'));
+      button.onclick=()=>selectVehicle(i);$('#fleet').append(button);
+    });
+  }
   // Choosing how many coaches to pull is a small counting task of its own.
   function coachCount(n,speak=true){
     settings.coaches=state.coaches=n;persist();
@@ -332,18 +380,19 @@
     if(speak){note(392+n*70,.14,.07);say(n+(n===1?' coach':' coaches'))}
   }
   document.querySelectorAll('[data-coaches]').forEach(b=>b.onclick=()=>coachCount(+b.dataset.coaches));
-  $('#previous').onclick=()=>selectTrain(state.train-1);
-  $('#following').onclick=()=>selectTrain(state.train+1);
+  $('#previous').onclick=()=>stepVehicle(-1);
+  $('#following').onclick=()=>stepVehicle(1);
   $('#back').onclick=home;
   $('#driveTrain').onclick=()=>{
-    settings.train=state.train;persist();chosenView=1;
+    if(flying())settings.plane=state.plane;else settings.train=state.train;
+    persist();chosenView=1;
     // Visit each branch exactly once per guided ride, in a new order each time.
     for(let i=2;i>0;i--){
       const j=Math.floor(Math.random()*(i+1));
       [trackOrder[i],trackOrder[j]]=[trackOrder[j],trackOrder[i]];
     }
     // One of the first two legs has a cow or a flock of sheep on the line. The third leg has the tunnel instead.
-    state.animal={leg:Math.floor(Math.random()*2),kind:Math.random()<.5?'cow':'sheep',side:Math.random()<.5?-1:1,gone:false};
+    state.animal=flying()?null:{leg:Math.floor(Math.random()*2),kind:Math.random()<.5?'cow':'sheep',side:Math.random()<.5?-1:1,gone:false};
     const {tickets,range}=progress(),sets=practiceSets();
     const next=sets.find(set=>set.some(item=>!tickets.includes(item)));
     route=(sets[range-1]||next||sets[0]).slice();
@@ -359,6 +408,8 @@
   $('#start').onclick=start;
   function beginLeg(){
     state.s=state.leg*length;state.target=route[state.leg];state.cleared=false;
+    if(flying())$('#altitude').textContent='0 m high';
+    state.departureLane=state.leg?(state.lane??0):0;
     state.lane=null;state.n=letters()?3:state.target;
     state.marked.clear();state.speed=0;instruments();power(1);
     const options=letters()?route.slice():practiceSets()[Math.floor((state.n-1)/3)];
@@ -397,7 +448,7 @@
   let drag=null;
   const viewport=$('#viewport');
   const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
-  const walkAllowed=()=>cruising()||state.phase==='platform';
+  const walkAllowed=()=>!flying()&&(cruising()||state.phase==='platform');
   function leaveWalk(){
     walkingKeys.clear();state.walking=false;drag=null;
   }
@@ -486,7 +537,8 @@
     $('#view').hidden=walking||!cruising();
     $('#walk').hidden=walking||!walkAllowed();
     $('#cabTools').hidden=!walking;
-    $('#frame').hidden=walking||!['move','signal','green'].includes(state.phase)||state.view===1;
+    $('#frame').hidden=flying()?(!cruising()||state.view!==2):
+      walking||!['move','signal','green'].includes(state.phase)||state.view===1;
     $('#frame').className=cruising()&&state.view===2?'window':'';
     $('#switches').hidden=inDepot()||['track','switched','count','boarding'].includes(state.phase);
     $('#extras').hidden=!cruising()||walking;
@@ -505,11 +557,17 @@
     if(!cruising()||state.walking)return;
     state.pan=state.tilt=0;chosenView=state.view=(state.view+1)%3;
     layout();
-    notice(['Driver’s cab','Outside','Passenger window'][state.view],1.25);
+    notice((flying()?['Cockpit','Outside','Wing view']:['Driver’s cab','Outside','Passenger window'])[state.view],1.25);
   }
   $('#view').onclick=switchView;
   function repeat(){
     if(state.walking)return;
+    if(flying()){
+      if(state.phase==='platform')return say(hindi()?'गेट '+state.target+' ढूँढो।':'Find gate '+state.target+' for takeoff.');
+      if(state.phase==='signal')return say(hindi()?'आसमान में कौन सा अक्षर है?':'Match the '+(letters()?'letter':'number')+' in the sky.');
+      if(state.phase==='track')return say({free:'Choose any runway!',colour:'Choose the '+colours[trackOrder[state.leg]]+' runway!',
+        number:hindi()?'रनवे '+state.track+' चुनो।':'Choose runway '+state.track+'!'}[settings.trackMode]);
+    }
     if(state.phase==='track')say({free:'Choose any track!',
       number:hindi()?'पटरी पर '+state.track+' चुनो।':'Choose track '+(letters()?'letter ':'number ')+state.track+'!',
       colour:'Choose the '+colours[trackOrder[state.leg]]+' track!'}[settings.trackMode]);
@@ -522,16 +580,16 @@
   $('#repeat').onclick=repeat;
   function ask(name){
     state.view=0;phase(name);
-    const mode=settings.trackMode,lane=trackOrder[state.leg];
+    const mode=settings.trackMode,lane=trackOrder[state.leg],path=flying()?'runway':'track';
     const digit=$('#digit');digit.style.color='';digit.textContent='';
     if(name==='platform'||(name==='count'&&letters()))digit.textContent=state.target;
     if(name==='track'&&mode==='number')digit.textContent=state.track;
     if(name==='track'&&mode==='colour'){
-      digit.textContent=colours[lane][0].toUpperCase()+colours[lane].slice(1)+' track';
+      digit.textContent=colours[lane][0].toUpperCase()+colours[lane].slice(1)+' '+path;
       digit.style.color=paints[lane];
     }
-    $('#instruction').textContent={platform:'Find platform',signal:'Match the signal',
-      track:{free:'Choose any track',number:'Choose track',colour:'Choose the'}[mode],
+    $('#instruction').textContent={platform:flying()?'Find gate':'Find platform',signal:flying()?'Match the sky sign':'Match the signal',
+      track:{free:'Choose any '+path,number:'Choose '+path,colour:'Choose the'}[mode],
       count:letters()?'Find the rider with':'Tap passengers to count',
       animal:state.animal?.kind==='cow'?'Cow on the track! Toot the horn':'Sheep on the track! Toot the horn'}[name];
     const choices=$('#choices');choices.replaceChildren();
@@ -547,7 +605,7 @@
       if(name==='track'){
         button.dataset.direction=['↖','↑','↗'][i];
         button.classList.add('lane'+i);
-        button.setAttribute('aria-label',colours[i]+' track '+item);
+        button.setAttribute('aria-label',colours[i]+' '+path+' '+item);
       }
       button.onclick=()=>answer(item);choices.append(button);
     });
@@ -574,6 +632,10 @@
       $('#challenge').hidden=false;b.classList.add('correct');
       air(.38,.35,430);air(.33,.27,360,.26);
       const colour=colours[state.lane+1];
+      if(flying()){
+        notice('Runway '+item+'!',1.2);
+        say(hindi()?'सही रनवे। '+item+'।':'Runway '+item+'!');return;
+      }
       notice((settings.trackMode==='colour'?colour[0].toUpperCase()+colour.slice(1)+' track ':'Track ')+item+'!',1.2);
       say(settings.trackMode==='colour'?'The '+colour+' track!':hindi()?'सही पटरी। '+item+'।':'Track '+item+'!');
     }else if(state.phase==='count'){
@@ -590,7 +652,7 @@
       state.cleared=signal;
       phase(signal?'green':'depart');
       $('#challenge').hidden=false;b.classList.add('correct');
-      notice(signal?'Green light!':'All aboard!',1.15);
+      notice(flying()?(signal?'Clear skies!':'Ready for takeoff!'):signal?'Green light!':'All aboard!',1.15);
       say(hindi()?'सही है। '+item+'।':'Yes! '+(letters()?'Letter ':'Number ')+item+'!');
     }
   }
@@ -614,6 +676,11 @@
   }
   function move(){
     state.view=chosenView;phase('move');power(1);state.autoBrake=false;
+    if(flying()){
+      if(state.lane!==null)notice('Landing at '+names[state.leg+1],1.65);
+      else if(!state.cleared){notice('Hold Thrust to fly faster',2.6);air(1.4,.21,480)}
+      return;
+    }
     const clear=state.animal?.leg===state.leg&&state.animal.gone&&!state.cleared;
     notice((state.lane!=null?'Next stop · '+names[state.leg+1]:state.cleared?'Junction ahead':clear?'The line is clear!':settings.route==='mountain'?'Up the mountain we go!':'Off we go!')+' Hold the green pedal',2.4);
     nudge('#gasPedal',true);state.idleHint=false;
@@ -623,9 +690,9 @@
     if(!tickets.includes(state.target))tickets.push(state.target);
     persist();
     const final=state.leg===route.length-1;
-    dialog(final?'Summit reached!':'Ticket earned!',grid(final?route:[state.target])+score()+
-      action('next',final?'Ride again':'Next platform',true)+action('exit','Main menu'),true);
-    chime();say(final?'You made it to the summit!':hindi()?'तुम्हें '+state.target+' का टिकट मिला।':
+    dialog(final?(flying()?'Flight complete!':'Summit reached!'):'Ticket earned!',grid(final?route:[state.target])+score()+
+      action('next',final?(flying()?'Fly again':'Ride again'):flying()?'Next gate':'Next platform',true)+action('exit','Main menu'),true);
+    chime();say(final?(flying()?'Flight complete!':'You made it to the summit!'):hindi()?'तुम्हें '+state.target+' का टिकट मिला।':
       'You earned ticket '+(letters()?'':'number ')+state.target+'!');
     $('#next').onclick=()=>{
       if(final){home();start();return}
@@ -636,7 +703,7 @@
   const dial=$('#dial').getContext('2d');
   let lastSpeed='';
   function instruments(){
-    const km=Math.round(state.speed*3.6),max=dialMax(train());
+    const km=Math.round(state.speed*3.6),max=dialMax(vehicle());
     if(km+'/'+max===lastSpeed)return;
     lastSpeed=km+'/'+max;$('#speed strong').textContent=km;
     dial.save();dial.translate(200,200);
@@ -658,7 +725,29 @@
     dial.beginPath();dial.moveTo(-9,35);dial.lineTo(0,-159);dial.lineTo(9,35);dial.fill();
     dial.fillStyle='#73868b';dial.beginPath();dial.arc(0,0,19,0,Math.PI*2);dial.fill();dial.restore();
   }
+  // Assisted flight keeps enough airspeed to complete the route without
+  // requiring a continuous press. Lesson stops pause the flight in place.
+  function fly(dt){
+    const stop=!state.cleared?'signal':state.lane===null?'track':'count';
+    const d=state.s-state.leg*length,limit=stop==='count'?length:flightStops[stop],maxSpeed=vehicle().speed/3.6;
+    const cruise=maxSpeed*[.38,.67,1][state.power];
+    const target=Math.min(cruise,Math.sqrt(2*12*(length-d)));
+    const before=state.speed;
+    state.speed+=clamp(target-before,-15*dt,10*dt);
+    const next=Math.min(limit,d+dt*(before+state.speed)/2);
+    state.s=state.leg*length+next;
+    if(d<117&&next>=117)notice('Takeoff!',1.1);
+    if(d<1060&&next>=1060){air(.63,.28,290);notice('Touchdown!',1.3)}
+    if(limit-next<.025){
+      state.s=state.leg*length+limit;
+      if(stop==='count')state.speed=0;
+      ask(stop);
+    }
+    $('#altitude').textContent=Math.round(flightHeight(next,settings.route))+' m high';
+    instruments();rolling(cruising()?state.speed:0);
+  }
   function travel(dt){
+    if(flying())return fly(dt);
     const herd=state.animal?.leg===state.leg&&!state.animal.gone;
     const stop=herd?'animal':!state.cleared?'signal':state.lane==null?'track':'count';
     const target=state.leg*length+{animal:world.animalAt-17,signal:world.lead+120,track:world.lead+151,count:length}[stop];
@@ -669,8 +758,8 @@
     const remaining=target-state.s;
     // The accelerator pulls harder at low speed and fades towards the train's top speed.
     // Climbing a mountain grade holds the train back; coasting slowly loses speed.
-    const top=train().speed/3.6,grade=world.grade(state.s),v0=state.speed;
-    const acc=state.power===2?pullFor(train())*Math.pow(Math.max(0,1-v0/top),.3)-grade*5
+    const top=vehicle().speed/3.6,grade=world.grade(state.s),v0=state.speed;
+    const acc=state.power===2?pullFor(vehicle())*Math.pow(Math.max(0,1-v0/top),.3)-grade*5
       :state.power===0?-6.5:-.18-grade*5;
     let v=Math.max(0,Math.min(top,v0+acc*dt));
     // Automatic braking always stops the train at its next stop.
@@ -694,7 +783,7 @@
     state.speed=v;
     if(Math.floor(prev/12)!==Math.floor(state.s/12)){
       air(.21,.19,310);air(.18,.14,450,.087);
-      if(train().model==='steam'){
+      if(vehicle().model==='steam'){
         air(.5,.27,690);air(.48,.23,575,.26);
       }
     }
@@ -734,8 +823,8 @@
     const k=e.key.toLowerCase();
     if(inDepot()){
       if(k==='escape')home();
-      if(k==='arrowright')selectTrain(state.train+1);
-      if(k==='arrowleft')selectTrain(state.train-1);
+      if(k==='arrowright')stepVehicle(1);
+      if(k==='arrowleft')stepVehicle(-1);
       return;
     }
     if(state.walking && ['w','a','s','d','arrowleft','arrowright','arrowup','arrowdown'].includes(k)){
@@ -751,7 +840,7 @@
     else if(k==='escape'||k==='p'){e.preventDefault();pause()}
     else if(/^[1-9]$/.test(k))answer(+k);
     else if(k==='h')horn();
-    else if(k==='b')bell();
+    else if(k==='b'&&!flying())bell();
     else if(k==='l')headlights();
     else if(k==='n')cycleTime();
     else if(k==='m')toggleSnow();

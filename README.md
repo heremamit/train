@@ -1,10 +1,10 @@
 # Number Express
 
-[Play on GitHub Pages](https://heremamit.github.io/train/) or open [index.html](index.html) in a WebGL browser. The game includes its scenery, fonts and Three.js files. Spoken prompts use the browser’s speech synthesis. The game saves tickets, preferences and the last train on this device when browser storage is available.
+[Play on GitHub Pages](https://heremamit.github.io/train/) or open [index.html](index.html) in a WebGL browser. The game includes its scenery, fonts and Three.js files. Spoken prompts use the browser’s speech synthesis. The game saves tickets, preferences and the last train and plane on this device when browser storage is available.
 
 ## Choose what to learn
 
-Pick **Numbers**, **English** or **हिन्दी** on the home screen. All three modes use the same trains, routes and driving controls. Each has its own ticket collection and practice selection.
+Pick **Numbers**, **English** or **हिन्दी** on the home screen. You can practice any subject by train or plane. Each subject has its own practice selection and ticket collection, shared between both ways to travel.
 
 - **Numbers** covers 1–9 and ends each leg with passenger counting.
 - **English** covers A–Z. Match the letter on the platform, signal and track signs. At the station, tap the passenger carrying the requested letter or pick the matching button.
@@ -12,7 +12,14 @@ Pick **Numbers**, **English** or **हिन्दी** on the home screen. All 
 
 In **Settings**, choose a group of three or leave **Auto** selected to practice uncollected tickets first. The last group overlaps the preceding one so every question has three choices.
 
-## Your first ride
+## Your first flight
+
+1. Choose **Flight**, pick a subject and tap **Start flight**. Try Alpine Air, a passenger airliner, Valley Hopper, a twin prop, or Silver Swift, a jet. Pick the Valley or Mountain route and tap **Fly this plane**.
+2. Match the gate sign to depart. Hold **Thrust** to speed up or **Slow** to slow down. Release both to cruise. Takeoff, turns and landing are automatic. Tap the camera to cycle through outside, wing and cockpit views.
+3. Match the sky sign, then tap the requested runway sign or its button. The plane banks toward your runway and lands there. In **Settings**, you can also choose runways by colour or turn on free choice.
+4. Count the passengers or find the passenger with the requested letter. You can retry any missed question. Collect a ticket at each stop and finish all three flights to complete the route.
+
+## Your first train ride
 
 1. Select **Start ride**, choose one of 12 trains, pick 1, 2 or 3 coaches and press **Drive this train**. The fleet has an electric express, steam engine, bullet train, diesel, metro, tram, snowplough, maglev, rescue train, cog railway, rainbow toy train and double-decker. Each has its own body, maximum speed and horn, whistle, bell, chime or siren.
 2. Match the platform sign to depart. Hold the green **Go** pedal to accelerate and the red **Brake** pedal to slow down; let go of both to coast. Each train has a real top speed, from 70 km/h for the cog railway to 430 km/h for the maglev, and the speedometer scales to match. Each leg is 1.2 km long with a winding run before the stops. The train still slows down by itself for animals, signals, junctions and stations.
@@ -32,16 +39,16 @@ Tap **Walk** before leaving the platform or while driving. Drag to look around a
 
 | Keyboard | Action |
 | --- | --- |
-| Left and right arrows in train selection | Preview another train |
+| Left and right arrows during selection | Preview another train or plane |
 | 1 through 9 | Choose a number in Numbers mode |
 | 1, 2, 3 | Pick the left, middle or right answer in letter modes |
 | A through Z | Choose a displayed English letter during a question |
-| Hold up or down arrow (or W, S) while driving | Accelerator or brake pedal |
+| Hold up or down arrow (or W, S) while driving | Accelerate or slow down |
 | E | Enter or leave the engine interior |
 | W, A, S, D in walk mode | Move forward, left, backward or right |
 | Arrow keys in walk mode | Look around |
-| C | Cycle through the outside view (the default), passenger window and driver's view |
-| H, B, L | Sound the horn, ring the bell or switch headlights |
+| C | Cycle through the outside, window or wing, and cab or cockpit views |
+| H, B, L | Sound the horn, ring the bell or switch headlights or landing lights |
 | N, M | Change the time of day or turn snow on and off |
 | P or Escape | Pause. Escape leaves walk mode first. |
 
@@ -50,6 +57,7 @@ Tap **Walk** before leaving the platform or while driving. Drag to look around a
 - `game.js` handles driving, number activities, speech, sound effects and saved tickets.
 - `scenery.js` builds reflective paint and glass, moving lake reflections, terrain materials, the Alpine Express fittings and shared running gear.
 - `world.js` builds the valley and mountain railways, junctions, passengers, animals, scenery, time of day, snow and cameras. `yAt(s)` gives the track height, which is always 0 on the valley route.
+- `flight.js` builds the aircraft, cockpit, airfields and flight paths. [Flight menu artwork](assets/flight.webp) appears on the home screen.
 - `trains.js` defines the fleet and builds the additional engines. `cab.js` builds the walkable cab and its controls.
 - `assets/express.png` is the original project artwork. [Scenery notes](assets/scenery.md) list the generated textures and prompts.
 - Run `node tools/offline.mjs` after changing any scenery texture to update the local-file fallback. A web server loads the WebP files directly.

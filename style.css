@@ -11,7 +11,7 @@ button:hover,a:hover{filter:brightness(1.1);transform:translateY(-2px)}
 button:active{transform:translateY(2px) scale(.97)}
 button:focus-visible,a:focus-visible{outline:4px solid #55ceff;outline-offset:4px}
 #home,#ride,#viewport,#frame{position:fixed;inset:0}
-#home{background:linear-gradient(0deg,#02111feb 0%,transparent 23%,transparent 80%,#06172b44),linear-gradient(90deg,#041524a8,#061a2c55 34%,transparent 55%),url(assets/express.png) 50% center/cover no-repeat}
+#home{--cover:url(assets/express.png);background:linear-gradient(0deg,#02111feb 0%,transparent 23%,transparent 80%,#06172b44),linear-gradient(90deg,#041524a8,#061a2c55 34%,transparent 55%),var(--cover) 50% center/cover no-repeat}
 .brand,.tools,footer,.actions,#line,#switches,#choices,#drive,#throttle{display:flex;align-items:center}
 .brand,.tools{position:absolute;top:var(--edge);height:52px;gap:12px}
 .brand{left:var(--gutter);letter-spacing:-1px;font-size:clamp(21px,1.85vw,32px);font-weight:1000;text-shadow:0 2px 10px #0018}
@@ -87,7 +87,7 @@ body.playing #settings{display:none}
  #line i{width:3vw}
 }
 @media(max-aspect-ratio: 4/5){
- #home{background:linear-gradient(0deg,#041424 28%,transparent 52%,#05112033),url(assets/express.png) 74% top/auto 72% no-repeat,#041424}
+ #home{background:linear-gradient(0deg,#041424 28%,transparent 52%,#05112033),var(--cover) 74% top/auto 72% no-repeat,#041424}
  .hero{text-align:center;top:auto;bottom:14%;transform:none;right:var(--gutter)}
  h1{font-size:min(17vw,10.5vh);line-height:.9}
  .hero p{font-size:18px;margin:2vh auto 2.6vh}
@@ -345,4 +345,44 @@ body.playing #settings{display:none}
 @media(max-height:380px) and (orientation:landscape){
  .hero #tagline{display:none}
  #subjects{margin-top:2.6vh}
+}
+
+
+/* Train and flight share one subject picker and ticket book. */
+#transport{position:absolute;top:var(--edge);left:50%;transform:translateX(-50%);display:flex;gap:4px;border-radius:28px;padding:4px;z-index:1}
+#transport button{border-radius:22px;min-width:118px;height:42px;font-size:18px}
+#transport [aria-pressed=true]{background:var(--gold);color:#10283e}
+#transport svg{width:1.38em;height:1.38em}
+#transport [data-ride=flight] svg{transform:rotate(35deg)}
+.flying #home{--cover:url(assets/flight.webp)}
+.flying .brand span{background:#1169bc}
+.flying #coaches,.flying #toot,.flying #walk,.flying #bell{display:none}
+.flying #fleet{grid-template-columns:repeat(3,1fr);max-width:520px}
+.flying #fleet svg{fill:var(--paint);stroke-width:1.2;transform:rotate(35deg)}
+.flying #speed{line-height:1.4}
+#altitude{display:block;font-size:14px;color:var(--gold)}
+@media(max-width:860px),(max-height:600px){
+ #transport button{font-size:15px;height:33px;min-width:94px}
+ #transport{gap:0}
+ .flying #fleet{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .flying #fleet button{font-size:13px}
+ #altitude{font-size:12px}
+}
+@media(max-width:660px){
+ #transport{top:calc(var(--edge) + 49px)}
+ .flying #fleet button{font-size:12px;gap:3px;padding:8px 3px}
+ .flying #fleet svg{width:1.2em}
+}
+@media(max-width:660px) and (orientation:landscape){
+ #transport{top:var(--edge)}
+ .brand b{display:none}
+ #transport button{min-width:76px;font-size:13px}
+}
+@media(max-aspect-ratio:4/5){
+ .flying #home{background-position:center,72% top,center}
+}
+@media(max-height:600px) and (orientation:landscape){
+ .flying #selection{grid-template-columns:1fr auto auto}
+ .flying #fleet,.flying #options,.flying #driveTrain{grid-row:2;grid-column:auto}
+ .flying #fleet button{padding:3px}
 }

@@ -1,5 +1,5 @@
 // Coordinates are in metres. The line runs towards -Z, with a level approach at each platform.
-function alpineWorld(host, names, length, route='valley') {
+function alpineWorld(host, names, length, route='valley', flying=false) {
   const mountain = route==='mountain';
   const { THREE:T, RoundedBoxGeometry } = window.RailKit;
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(58,1,.08,1800);
@@ -98,6 +98,304 @@ function alpineWorld(host, names, length, route='valley') {
     root.traverse(o=>{if(o!==root&&o.isGroup&&!o.children.length&&!o.userData.moving)empty.push(o)});
     for(const g of empty)g.removeFromParent();
   }
+  function label(text,w,h,bg='#123351',fg='#ffffff'){
+    const map=draw(Math.round(192*w/h),192,(ctx,W,H)=>{
+      ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+      ctx.strokeStyle=fg;ctx.lineWidth=4;ctx.strokeRect(7,7,W-14,H-14);
+      ctx.fillStyle=fg;ctx.textAlign='center';ctx.textBaseline='middle';
+      if(/[\u0900-\u097f]/.test(text)){
+        ctx.font='800 134px Devanagari, sans-serif';
+        ctx.textBaseline='alphabetic';
+        const metrics=ctx.measureText(text);
+        const baseline=(H+metrics.actualBoundingBoxAscent-metrics.actualBoundingBoxDescent)/2;
+        ctx.fillText(text,W/2,baseline,W*.84);
+      }else{
+        ctx.font='900 138px Arial';ctx.fillText(text,W/2,H*.54,W*.9);
+      }
+    });
+    return flat(0xffffff,{map});
+  }
+  const numberSigns=Array.from({length:9},(_,i)=>label(i+1,1,1,'#ffcc31','#11283b'));
+  const lessonSigns=new Map(numberSigns.map((m,i)=>[i+1,m]));
+  function lessonSign(item){
+    if(!lessonSigns.has(item))lessonSigns.set(item,label(item,1,1,'#ffcc31','#11283b'));
+    return lessonSigns.get(item);
+  }
+  // Boards keep the same lane colours in all three subjects.
+  const laneColours=['#e8463c','#2f80e6','#26a955'],trackSigns=new Map();
+  function trackSign(n,lane){
+    const key=n+'/'+lane;
+    if(!trackSigns.has(key))trackSigns.set(key,label(n,1,1,laneColours[lane],'#ffffff'));
+    return trackSigns.get(key);
+  }
+  const pine=flat(0xffffff,{map:texture('spruce'),alphaTest:.48,side:T.DoubleSide});
+  const verge=flat(0xdfd292,{map:texture('verge'),side:T.DoubleSide,alphaTest:.26});
+  const water=alpineWater(T,window.RailKit.Water,length);
+  const scenerySeed=seed;
+  // crowd holds every passenger model. people is the line-up waiting at the current station.
+  const crowd=[];let people=[];
+  const badgeMaterials=new Map();
+  function badgeFor(item){
+    if(!badgeMaterials.has(item))badgeMaterials.set(item,new T.SpriteMaterial({map:lessonSign(item).map,depthTest:false,fog:false}));
+    return badgeMaterials.get(item);
+  }
+  const fill=new T.DirectionalLight(0xfff6ee,.85);
+  fill.position.set(-3,3,2);scene.add(fill);
+  const faces=[0x7c4128,0xe0a677,0xffd2ad,0xb26b45].map(x=>paint(x));
+  const clothes=[0xfaaa13,0x2e80bf,0xe54743,0x5c9c48,0x914980,0x23a892,0xee7738,0x6145bb,0x45adca];
+  for(let i=0;i<9;i++){
+    const person=group(scene),body=group(person),skin=faces[(i+1)%faces.length],coat=paint(clothes[i]);
+    const joints=[];
+    for(const side of [-1,1]){
+      const leg=group(body,side*.115,.76,0);joints.push(leg);
+      mesh(leg,new T.CapsuleGeometry(.098,.49,4,10),navy,0,-.33,0);
+      oval(leg,rubber,0,-.68,.04,.105,.09,.17);
+      const arm=group(body,side*.243,1.23,0);arm.rotation.z=side*.16;
+      mesh(arm,new T.CapsuleGeometry(.085,.314,4,10),coat,0,-.18,0);
+      oval(arm,skin,0,-.43,0,.084,.111,.09);
+    }
+    mesh(body,new T.CapsuleGeometry(.236,.32,5,14),coat,0,1,0).scale.z=.79;
+    oval(body,skin,0,1.535,0,.226,.265,.209);
+    const hair=i%3?timber:dark;
+    oval(body,hair,0,1.65,-.06,.24,.185,.21);
+    for(const side of [-1,1]){
+      oval(body,dark,side*.087,1.53,.194,.021,.03,.016);
+      oval(body,skin,side*.217,1.524,0,.04,.061,.035);
+    }
+    mesh(body,new T.TorusGeometry(.065,.01,6,16,2.06),roof,0,1.48,.193).rotation.z=PI+.54;
+    if(i%2===0){
+      oval(body,coat,0,1.735,0,.245,.162,.219);
+      oval(body,coat,0,1.69,.19,.202,.023,.151);
+    }else oval(body,hair,0,1.75,-.157,.15);
+    box(body,timber,0,1,-.195,.38,.52,.25,.09);
+    person.scale.setScalar(.89+rand()*.18);
+    const badge=new T.Sprite(badgeFor(1));person.add(badge);
+    badge.position.y=2.18;badge.renderOrder=5;
+    crowd.push({person,body,joints,badge,kind:'person',top:2.18});
+  }
+  // Animal passengers. Each faces +Z like the people and stands on y=0.
+  function rider(kind,top,build,size=1.3){
+    const person=group(scene),body=group(person),joints=[];
+    build(body,joints);person.scale.setScalar(size);
+    const badge=new T.Sprite(badgeFor(1));person.add(badge);
+    badge.position.y=top;badge.renderOrder=5;person.visible=false;
+    crowd.push({person,body,joints,badge,kind,top});
+  }
+  const fur=c=>paint(c,{roughness:.9}),nose=paint(0x221a1a),pinkEar=paint(0xf4a7b4),beak=paint(0xff9a1f);
+  const eyes=(g,y,z,gap,r=.03)=>{for(const side of [-1,1])oval(g,nose,side*gap,y,z,r,r*1.2,r*.6)};
+  const dog=(coat,patch)=>(g,joints)=>{
+    oval(g,coat,0,.5,0,.2,.19,.36);
+    const head=group(g,0,.74,.3);
+    oval(head,coat,0,0,0,.17,.16,.17);
+    oval(head,patch,0,-.05,.15,.09,.07,.1);
+    oval(head,nose,0,-.02,.25,.035,.03,.025);
+    eyes(head,.05,.14,.07);
+    for(const side of [-1,1])oval(head,patch,side*.16,-.02,-.02,.05,.13,.08).rotation.z=side*.25;
+    beam(g,coat,[0,.56,-.32],[0,.82,-.5],.05);
+    legs(g,coat,joints,patch,.12,.22,.36,.05);
+  };
+  const cat=coat=>(g,joints)=>{
+    oval(g,coat,0,.4,0,.15,.15,.27);
+    const head=group(g,0,.6,.24);
+    oval(head,coat,0,0,0,.15,.13,.13);
+    for(const side of [-1,1]){
+      mesh(head,new T.ConeGeometry(.055,.12,4),coat,side*.09,.12,0);
+      oval(head,pinkEar,side*.03,-.04,.12,.018,.014,.01);
+    }
+    eyes(head,.02,.115,.055,.025);
+    beam(g,coat,[0,.45,-.24],[0,.85,-.36],.04);
+    legs(g,coat,joints,coat,.08,.16,.3,.04);
+  };
+  const bunny=coat=>(g,joints)=>{
+    oval(g,coat,0,.32,0,.2,.25,.2);
+    oval(g,coat,0,.27,-.2,.08);
+    const head=group(g,0,.66,.05);
+    oval(head,coat,0,0,0,.14,.13,.13);
+    for(const side of [-1,1]){
+      const ear=group(head,side*.06,.12,-.02);ear.rotation.z=-side*.12;
+      oval(ear,coat,0,.14,0,.04,.15,.03);
+      oval(ear,pinkEar,0,.14,.02,.022,.11,.012);
+    }
+    eyes(head,.03,.115,.05,.025);
+    oval(head,pinkEar,0,-.03,.13,.025,.02,.015);
+    for(const side of [-1,1]){
+      const foot=group(g,side*.1,.1,.06);joints.push(foot);
+      oval(foot,coat,0,-.04,.06,.07,.05,.12);
+    }
+  };
+  const penguin=()=>(g,joints)=>{
+    const black=fur(0x1e2430),white=fur(0xf6f6f2);
+    oval(g,black,0,.42,0,.22,.36,.2);
+    oval(g,white,0,.4,.07,.16,.3,.15);
+    oval(g,black,0,.82,0,.15,.14,.14);
+    oval(g,white,0,.8,.06,.11,.09,.1);
+    eyes(g,.84,.13,.05,.022);
+    mesh(g,new T.ConeGeometry(.04,.12,8),beak,0,.78,.17).rotation.x=PI/2;
+    for(const side of [-1,1]){
+      oval(g,black,side*.21,.48,0,.04,.2,.09).rotation.z=side*.25;
+      const foot=group(g,side*.08,.06,.04);joints.push(foot);
+      oval(foot,beak,0,-.03,.05,.06,.025,.1);
+    }
+  };
+  const panda=()=>(g,joints)=>{
+    const black=fur(0x1b1b1f),white=fur(0xf7f5ef);
+    oval(g,white,0,.62,0,.27,.3,.24);
+    oval(g,white,0,1.06,0,.22,.2,.2);
+    for(const side of [-1,1]){
+      oval(g,black,side*.15,1.24,0,.07,.07,.05);
+      oval(g,black,side*.08,1.08,.17,.05,.06,.03);
+      oval(g,white,side*.08,1.09,.195,.015,.018,.01);
+      const arm=group(g,side*.27,.8,.05);arm.rotation.z=side*.3;
+      oval(arm,black,0,-.15,0,.08,.17,.08);
+    }
+    oval(g,black,0,1.02,.2,.04,.03,.025);
+    oval(g,black,0,.82,0,.28,.1,.25);
+    for(const side of [-1,1]){
+      const leg=group(g,side*.13,.42,0);joints.push(leg);
+      oval(leg,black,0,-.21,.02,.11,.21,.12);
+    }
+  };
+  rider('dog',1.25,dog(fur(0xc9873f),fur(0x6b3d1d)));
+  rider('dog',1.25,dog(fur(0xf3eee4),fur(0x2b2522)));
+  rider('cat',1.15,cat(fur(0xf29a3c)));
+  rider('cat',1.15,cat(fur(0x8e9299)));
+  rider('bunny',1.3,bunny(fur(0xfbfaf6)));
+  rider('bunny',1.3,bunny(fur(0xb58a63)));
+  rider('penguin',1.35,penguin());
+  rider('penguin',1.35,penguin());
+  rider('panda',1.75,panda(),1.05);
+  people=crowd.slice(0,9);
+  // A fresh mix of people and animals waits at each station.
+  function chooseRiders(n){
+    const humans=crowd.filter(p=>p.kind==='person'),animals=crowd.filter(p=>p.kind!=='person');
+    const take=list=>list.splice(Math.floor(Math.random()*list.length),1)[0];
+    people=[];
+    for(let i=0;i<9;i++)people.push(take(Math.random()<.5&&animals.length?animals:humans));
+    // Make sure at least one animal rides whenever two or more passengers are waiting.
+    if(n>1&&!people.slice(0,n).some(p=>p.kind!=='person'))people[Math.floor(Math.random()*n)]=take(animals);
+    for(const p of crowd)p.person.visible=false;
+  }
+
+  const ray=new T.Raycaster();
+  function hitPassenger(x,y) {
+    ray.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},camera);
+    const hits=ray.intersectObjects(people.filter(p=>p.person.visible).map(p=>p.person),true);
+    if(hits.length){
+      let node=hits[0].object;
+      while(node.parent!==scene)node=node.parent;
+      return people.findIndex(p=>p.person===node);
+    }
+    // Give small fingers some tolerance around each passenger.
+    let closest=-1,dist=32;
+    people.forEach(({person},i)=>{
+      if(!person.visible)return;
+      const q=person.position.clone();q.y+=people[i].top*.45;q.project(camera);
+      const d=Math.hypot((q.x+1)*innerWidth/2-x,(1-q.y)*innerHeight/2-y);
+      if(d<dist){closest=i;dist=d}
+    });
+    return closest;
+  }
+  // Day, sunset and night share the same scene with different light, fog and sky tint.
+  const stars=new T.Points(new T.BufferGeometry(),new T.PointsMaterial({color:0xffffff,size:2.2,sizeAttenuation:false,fog:false,transparent:true,depthWrite:false}));
+  {
+    const pts=[];
+    for(let i=0;i<900;i++){
+      const a=rand()*PI*2,h=.08+rand()*.9;
+      pts.push(cos(a)*800*(1-h*.5),120+h*700,sin(a)*800*(1-h*.5));
+    }
+    stars.geometry.setAttribute('position',new T.Float32BufferAttribute(pts,3));
+  }
+  stars.renderOrder=-9;stars.visible=false;scene.add(stars);
+  const times=[
+    {sun:0xffe6be,si:3.14,hemi:1.29,sky:0xffffff,fog:0xbad2df,bg:0x3186d6,elev:55,glow:0,tree:0xffffff},
+    {sun:0xffa166,si:1.75,hemi:1.05,sky:0xffbf96,fog:0xd8a68c,bg:0xe2895c,elev:14,glow:.25,tree:0xe8c4a8},
+    {sun:0x9fb7ff,si:.42,hemi:.34,sky:0x26365e,fog:0x0d1729,bg:0x091327,elev:42,glow:1,tree:0x3c4a66}
+  ];
+  let mood=times[0],night=0,snowing=false;
+  function setWeather(mode,snow){
+    mood=times[mode]||times[0];night=mode===2?1:0;snowing=!!snow;
+    surfaces.snow.value=snowing?.87:0;
+    verge.color.set(mood.tree).multiplyScalar(.46);
+    sun.color.set(mood.sun);sun.intensity=mood.si;
+    water.material.uniforms.sunColor.value.set(mood.sun).multiplyScalar(mood.si*.29);
+    water.material.uniforms.waterColor.value.set(0x0e7288).multiplyScalar(mood.si*.33);
+    sky_light.intensity=mood.hemi;sky.material.color.set(mood.sky);
+    scene.background.set(mood.bg);
+    scene.fog.color.set(snowing&&mode===0?0xd5e1ea:mood.fog);
+    scene.fog.density=(snowing?.0062:.0039)*(mountain?.8:1)*(flying?.48:1);
+    stars.visible=mode===2&&!snowing;
+    warmWindows.emissive.set(0xffbf68);warmWindows.emissiveIntensity=mood.glow*.44;
+    flakes.visible=snowing;
+    // Trees use an unlit material, so they are tinted by hand to match the light.
+    pine.color.set(mood.tree);
+  }
+  // Snowflakes are kept in a box around the camera and wrap as the train moves.
+  const flakeCount=1600,flakePos=new Float32Array(flakeCount*3);
+  for(let i=0;i<flakeCount;i++){flakePos[i*3]=rand()*60-30;flakePos[i*3+1]=rand()*26-6;flakePos[i*3+2]=rand()*60-30}
+  const flakeGeo=new T.BufferGeometry();flakeGeo.setAttribute('position',new T.BufferAttribute(flakePos,3));
+  const flakeMap=draw(64,64,c=>{
+    const g=c.createRadialGradient(32,32,0,32,32,32);
+    g.addColorStop(0,'#fff');g.addColorStop(.45,'#ffffffcc');g.addColorStop(1,'#ffffff00');
+    c.fillStyle=g;c.fillRect(0,0,64,64);
+  });
+  const flakes=new T.Points(flakeGeo,new T.PointsMaterial({size:.2,map:flakeMap,transparent:true,depthWrite:false}));
+  flakes.visible=false;flakes.frustumCulled=false;scene.add(flakes);
+  let lastTime=0;
+  function snowfall(time){
+    const dt=min(.1,max(0,time-lastTime));lastTime=time;
+    if(!snowing)return;
+    const c=camera.position,wrap=(v,center,size)=>center+((v-center+size*1.5)%size+size)%size-size/2;
+    for(let i=0;i<flakeCount;i++){
+      const k=i*3;
+      flakePos[k]=wrap(flakePos[k]+sin(time*.7+i)*.5*dt,c.x,60);
+      flakePos[k+1]-=(1.6+(i%7)*.18)*dt;
+      if(flakePos[k+1]<c.y-8)flakePos[k+1]+=26;
+      if(flakePos[k+1]>c.y+18)flakePos[k+1]-=26;
+      flakePos[k+2]=wrap(flakePos[k+2],c.z,60);
+    }
+    flakeGeo.attributes.position.needsUpdate=true;
+  }
+
+  function placeRiders(state,time,x,y,z){
+    const {s,leg,n,phase,elapsed,marked}=state;
+    const boarding=phase==='boarding',counting=phase==='count'||boarding;
+    const compact=camera.aspect<.95 && n>3;
+    const cols=compact?Math.ceil(n/Math.ceil(n/3)):n;
+    const rows=Math.ceil(n/cols);
+    fill.visible=counting;
+    const order=[...marked];
+    for(const p of crowd)if(!people.includes(p))p.person.visible=false;
+    people.forEach(({person,body,joints,badge},i)=>{
+      const t=boarding?smooth(elapsed,.32+i*.32,1.27+i*.32):0;
+      person.visible=i<n && t<1 && (counting || !flying && s>(leg+1)*length-105);
+      if(!person.visible)return;
+      const row=Math.floor(i/cols);
+      const column=i%cols-(min(cols,n-row*cols)-1)/2;
+      const offset=column*(compact?1.26:1.03);
+      const startX=compact?-3.12-row*2.15:-3.7;
+      if(flying){
+        const climb=smooth(t,.46,1);
+        person.position.set(x+startX+(-2.59-startX)*min(1,t/.46)+2.4*climb,
+          y+1.6*climb,z+offset*max(0,1-t/.46));
+      }else person.position.set(x+startX+(-1.42-startX)*t,y+.15*t,z+offset*(1-t));
+      person.rotation.y=boarding ? PI/2+Math.atan(offset*.35) : -PI/2;
+      badge.visible=phase==='count' && (!!state.riderLetters || marked.has(i));
+      if(badge.visible){
+        badge.material=badgeFor(state.riderLetters?.[i]??order.indexOf(i)+1);
+        // Counteract the size of the passenger so every letter is equally prominent.
+        badge.scale.setScalar(state.riderLetters ? .66/person.scale.x : compact ? .46 : .43);
+      }
+      body.position.y=.012*sin(time*2+i)+.045*abs(sin(5*PI*t));
+      joints.forEach((leg,j)=>leg.rotation.x=sin(t*PI*6+j*PI)*.55);
+    });
+    return {compact,rows};
+  }
+  if(flying){
+    return flightWorld({T,scene,camera,renderer,sky,sun,stars,water,pine,warmWindows,ground,shadow,concrete,
+      paint,flat,enamel,draw,group,box,mesh,beam,oval,batch,iron,steel,dark,rubber,glass,cream,red,chalk,navy,yellow,
+      label,lessonSign,trackSign,chooseRiders,placeRiders,hitPassenger,rand,snowfall,setWeather,dispose},names,length,route);
+  }
+  seed=scenerySeed;
   // The same alignment drives the track mesh, rolling stock and all cameras.
   // Each loop has a straight approach, turnout and a return to the main line.
   // Each leg starts with a long winding run. The animal, signal and junction sit in the last 300 m before the next station.
@@ -164,12 +462,12 @@ function alpineWorld(host, names, length, route='valley') {
     geo.setIndex(indices);geo.computeVertexNormals();
     return mesh(g,geo,mat,0,0,0,false);
   }
-  const verge=flat(0xdfd292,{map:texture('verge'),side:T.DoubleSide,alphaTest:.26});
+
   const vergeSections=[];
   // Seed the trackside planting separately from the buildings and forest.
   let garden=67;
   const random=()=> (garden=garden*16807%2147483647)/2147483647;
-  const pine=flat(0xffffff,{map:texture('spruce'),alphaTest:.48,side:T.DoubleSide});
+
   const treePlane=new T.PlaneGeometry(1,1);treePlane.translate(0,.5,0);
   const treeTemp=new T.Object3D();
   const onTrack=(s,[x,y])=>[xAt(s)+x*cos(yaw(s)),y+yAt(s),-s-x*sin(yaw(s)),x/3,s/3];
@@ -262,7 +560,7 @@ function alpineWorld(host, names, length, route='valley') {
   batch(tunnel);
   const headlights=new T.SpotLight(0xffedc4,0,38,.7,.75,1.5);
   scene.add(headlights,headlights.target);
-  const water=alpineWater(T,window.RailKit.Water,length);
+
   water.position.set(90,mountain?gorgeFloor+3.5:-6,-length*1.5);
   scene.add(water);
   const catenary=group(scene);
@@ -358,36 +656,6 @@ function alpineWorld(host, names, length, route='valley') {
       }
     }
     batch(chunk);
-  }
-  function label(text,w,h,bg='#123351',fg='#ffffff'){
-    const map=draw(Math.round(192*w/h),192,(ctx,W,H)=>{
-      ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
-      ctx.strokeStyle=fg;ctx.lineWidth=4;ctx.strokeRect(7,7,W-14,H-14);
-      ctx.fillStyle=fg;ctx.textAlign='center';ctx.textBaseline='middle';
-      if(/[\u0900-\u097f]/.test(text)){
-        ctx.font='800 134px Devanagari, sans-serif';
-        ctx.textBaseline='alphabetic';
-        const metrics=ctx.measureText(text);
-        const baseline=(H+metrics.actualBoundingBoxAscent-metrics.actualBoundingBoxDescent)/2;
-        ctx.fillText(text,W/2,baseline,W*.84);
-      }else{
-        ctx.font='900 138px Arial';ctx.fillText(text,W/2,H*.54,W*.9);
-      }
-    });
-    return flat(0xffffff,{map});
-  }
-  const numberSigns=Array.from({length:9},(_,i)=>label(i+1,1,1,'#ffcc31','#11283b'));
-  const lessonSigns=new Map(numberSigns.map((m,i)=>[i+1,m]));
-  function lessonSign(item){
-    if(!lessonSigns.has(item))lessonSigns.set(item,label(item,1,1,'#ffcc31','#11283b'));
-    return lessonSigns.get(item);
-  }
-  // Boards keep the same lane colours in all three subjects.
-  const laneColours=['#e8463c','#2f80e6','#26a955'],trackSigns=new Map();
-  function trackSign(n,lane){
-    const key=n+'/'+lane;
-    if(!trackSigns.has(key))trackSigns.set(key,label(n,1,1,laneColours[lane],'#ffffff'));
-    return trackSigns.get(key);
   }
   const stations=[],signals=[],buildings=[],junctions=[];
   function junction(i){
@@ -668,150 +936,6 @@ function alpineWorld(host, names, length, route='valley') {
   }
   const animateEngine=buildEngines(kit,cars[0],original,coachPaints,coachTrim);
   const interior=createCab(kit,scene,camera);
-  // crowd holds every passenger model. people is the line-up waiting at the current station.
-  const crowd=[];let people=[];
-  const badgeMaterials=new Map();
-  function badgeFor(item){
-    if(!badgeMaterials.has(item))badgeMaterials.set(item,new T.SpriteMaterial({map:lessonSign(item).map,depthTest:false,fog:false}));
-    return badgeMaterials.get(item);
-  }
-  const fill=new T.DirectionalLight(0xfff6ee,.85);
-  fill.position.set(-3,3,2);scene.add(fill);
-  const faces=[0x7c4128,0xe0a677,0xffd2ad,0xb26b45].map(x=>paint(x));
-  const clothes=[0xfaaa13,0x2e80bf,0xe54743,0x5c9c48,0x914980,0x23a892,0xee7738,0x6145bb,0x45adca];
-  for(let i=0;i<9;i++){
-    const person=group(scene),body=group(person),skin=faces[(i+1)%faces.length],coat=paint(clothes[i]);
-    const joints=[];
-    for(const side of [-1,1]){
-      const leg=group(body,side*.115,.76,0);joints.push(leg);
-      mesh(leg,new T.CapsuleGeometry(.098,.49,4,10),navy,0,-.33,0);
-      oval(leg,rubber,0,-.68,.04,.105,.09,.17);
-      const arm=group(body,side*.243,1.23,0);arm.rotation.z=side*.16;
-      mesh(arm,new T.CapsuleGeometry(.085,.314,4,10),coat,0,-.18,0);
-      oval(arm,skin,0,-.43,0,.084,.111,.09);
-    }
-    mesh(body,new T.CapsuleGeometry(.236,.32,5,14),coat,0,1,0).scale.z=.79;
-    oval(body,skin,0,1.535,0,.226,.265,.209);
-    const hair=i%3?timber:dark;
-    oval(body,hair,0,1.65,-.06,.24,.185,.21);
-    for(const side of [-1,1]){
-      oval(body,dark,side*.087,1.53,.194,.021,.03,.016);
-      oval(body,skin,side*.217,1.524,0,.04,.061,.035);
-    }
-    mesh(body,new T.TorusGeometry(.065,.01,6,16,2.06),roof,0,1.48,.193).rotation.z=PI+.54;
-    if(i%2===0){
-      oval(body,coat,0,1.735,0,.245,.162,.219);
-      oval(body,coat,0,1.69,.19,.202,.023,.151);
-    }else oval(body,hair,0,1.75,-.157,.15);
-    box(body,timber,0,1,-.195,.38,.52,.25,.09);
-    person.scale.setScalar(.89+rand()*.18);
-    const badge=new T.Sprite(badgeFor(1));person.add(badge);
-    badge.position.y=2.18;badge.renderOrder=5;
-    crowd.push({person,body,joints,badge,kind:'person',top:2.18});
-  }
-  // Animal passengers. Each faces +Z like the people and stands on y=0.
-  function rider(kind,top,build,size=1.3){
-    const person=group(scene),body=group(person),joints=[];
-    build(body,joints);person.scale.setScalar(size);
-    const badge=new T.Sprite(badgeFor(1));person.add(badge);
-    badge.position.y=top;badge.renderOrder=5;person.visible=false;
-    crowd.push({person,body,joints,badge,kind,top});
-  }
-  const fur=c=>paint(c,{roughness:.9}),nose=paint(0x221a1a),pinkEar=paint(0xf4a7b4),beak=paint(0xff9a1f);
-  const eyes=(g,y,z,gap,r=.03)=>{for(const side of [-1,1])oval(g,nose,side*gap,y,z,r,r*1.2,r*.6)};
-  const dog=(coat,patch)=>(g,joints)=>{
-    oval(g,coat,0,.5,0,.2,.19,.36);
-    const head=group(g,0,.74,.3);
-    oval(head,coat,0,0,0,.17,.16,.17);
-    oval(head,patch,0,-.05,.15,.09,.07,.1);
-    oval(head,nose,0,-.02,.25,.035,.03,.025);
-    eyes(head,.05,.14,.07);
-    for(const side of [-1,1])oval(head,patch,side*.16,-.02,-.02,.05,.13,.08).rotation.z=side*.25;
-    beam(g,coat,[0,.56,-.32],[0,.82,-.5],.05);
-    legs(g,coat,joints,patch,.12,.22,.36,.05);
-  };
-  const cat=coat=>(g,joints)=>{
-    oval(g,coat,0,.4,0,.15,.15,.27);
-    const head=group(g,0,.6,.24);
-    oval(head,coat,0,0,0,.15,.13,.13);
-    for(const side of [-1,1]){
-      mesh(head,new T.ConeGeometry(.055,.12,4),coat,side*.09,.12,0);
-      oval(head,pinkEar,side*.03,-.04,.12,.018,.014,.01);
-    }
-    eyes(head,.02,.115,.055,.025);
-    beam(g,coat,[0,.45,-.24],[0,.85,-.36],.04);
-    legs(g,coat,joints,coat,.08,.16,.3,.04);
-  };
-  const bunny=coat=>(g,joints)=>{
-    oval(g,coat,0,.32,0,.2,.25,.2);
-    oval(g,coat,0,.27,-.2,.08);
-    const head=group(g,0,.66,.05);
-    oval(head,coat,0,0,0,.14,.13,.13);
-    for(const side of [-1,1]){
-      const ear=group(head,side*.06,.12,-.02);ear.rotation.z=-side*.12;
-      oval(ear,coat,0,.14,0,.04,.15,.03);
-      oval(ear,pinkEar,0,.14,.02,.022,.11,.012);
-    }
-    eyes(head,.03,.115,.05,.025);
-    oval(head,pinkEar,0,-.03,.13,.025,.02,.015);
-    for(const side of [-1,1]){
-      const foot=group(g,side*.1,.1,.06);joints.push(foot);
-      oval(foot,coat,0,-.04,.06,.07,.05,.12);
-    }
-  };
-  const penguin=()=>(g,joints)=>{
-    const black=fur(0x1e2430),white=fur(0xf6f6f2);
-    oval(g,black,0,.42,0,.22,.36,.2);
-    oval(g,white,0,.4,.07,.16,.3,.15);
-    oval(g,black,0,.82,0,.15,.14,.14);
-    oval(g,white,0,.8,.06,.11,.09,.1);
-    eyes(g,.84,.13,.05,.022);
-    mesh(g,new T.ConeGeometry(.04,.12,8),beak,0,.78,.17).rotation.x=PI/2;
-    for(const side of [-1,1]){
-      oval(g,black,side*.21,.48,0,.04,.2,.09).rotation.z=side*.25;
-      const foot=group(g,side*.08,.06,.04);joints.push(foot);
-      oval(foot,beak,0,-.03,.05,.06,.025,.1);
-    }
-  };
-  const panda=()=>(g,joints)=>{
-    const black=fur(0x1b1b1f),white=fur(0xf7f5ef);
-    oval(g,white,0,.62,0,.27,.3,.24);
-    oval(g,white,0,1.06,0,.22,.2,.2);
-    for(const side of [-1,1]){
-      oval(g,black,side*.15,1.24,0,.07,.07,.05);
-      oval(g,black,side*.08,1.08,.17,.05,.06,.03);
-      oval(g,white,side*.08,1.09,.195,.015,.018,.01);
-      const arm=group(g,side*.27,.8,.05);arm.rotation.z=side*.3;
-      oval(arm,black,0,-.15,0,.08,.17,.08);
-    }
-    oval(g,black,0,1.02,.2,.04,.03,.025);
-    oval(g,black,0,.82,0,.28,.1,.25);
-    for(const side of [-1,1]){
-      const leg=group(g,side*.13,.42,0);joints.push(leg);
-      oval(leg,black,0,-.21,.02,.11,.21,.12);
-    }
-  };
-  rider('dog',1.25,dog(fur(0xc9873f),fur(0x6b3d1d)));
-  rider('dog',1.25,dog(fur(0xf3eee4),fur(0x2b2522)));
-  rider('cat',1.15,cat(fur(0xf29a3c)));
-  rider('cat',1.15,cat(fur(0x8e9299)));
-  rider('bunny',1.3,bunny(fur(0xfbfaf6)));
-  rider('bunny',1.3,bunny(fur(0xb58a63)));
-  rider('penguin',1.35,penguin());
-  rider('penguin',1.35,penguin());
-  rider('panda',1.75,panda(),1.05);
-  people=crowd.slice(0,9);
-  // A fresh mix of people and animals waits at each station.
-  function chooseRiders(n){
-    const humans=crowd.filter(p=>p.kind==='person'),animals=crowd.filter(p=>p.kind!=='person');
-    const take=list=>list.splice(Math.floor(Math.random()*list.length),1)[0];
-    people=[];
-    for(let i=0;i<9;i++)people.push(take(Math.random()<.5&&animals.length?animals:humans));
-    // Make sure at least one animal rides whenever two or more passengers are waiting.
-    if(n>1&&!people.slice(0,n).some(p=>p.kind!=='person'))people[Math.floor(Math.random()*n)]=take(animals);
-    for(const p of crowd)p.person.visible=false;
-  }
-
   // Animals that wander onto the line. The child toots the horn to send them back to the meadow.
   const animalAt=lead+72, herds={};
   function legs(g,mat,list,hoof,spread=.34,front=.62,h=.72,r=.09){
@@ -883,92 +1007,12 @@ function alpineWorld(host, names, length, route='valley') {
     return Math.hypot((p.x+1)*innerWidth/2-x,(1-p.y)*innerHeight/2-y)<max(70,innerHeight*.14);
   }
 
-  // Day, sunset and night share the same scene with different light, fog and sky tint.
-  const stars=new T.Points(new T.BufferGeometry(),new T.PointsMaterial({color:0xffffff,size:2.2,sizeAttenuation:false,fog:false,transparent:true,depthWrite:false}));
-  {
-    const pts=[];
-    for(let i=0;i<900;i++){
-      const a=rand()*PI*2,h=.08+rand()*.9;
-      pts.push(cos(a)*800*(1-h*.5),120+h*700,sin(a)*800*(1-h*.5));
-    }
-    stars.geometry.setAttribute('position',new T.Float32BufferAttribute(pts,3));
-  }
-  stars.renderOrder=-9;stars.visible=false;scene.add(stars);
-  const times=[
-    {sun:0xffe6be,si:3.14,hemi:1.29,sky:0xffffff,fog:0xbad2df,bg:0x3186d6,elev:55,glow:0,tree:0xffffff},
-    {sun:0xffa166,si:1.75,hemi:1.05,sky:0xffbf96,fog:0xd8a68c,bg:0xe2895c,elev:14,glow:.25,tree:0xe8c4a8},
-    {sun:0x9fb7ff,si:.42,hemi:.34,sky:0x26365e,fog:0x0d1729,bg:0x091327,elev:42,glow:1,tree:0x3c4a66}
-  ];
-  let mood=times[0],night=0,snowing=false;
-  function setWeather(mode,snow){
-    mood=times[mode]||times[0];night=mode===2?1:0;snowing=!!snow;
-    surfaces.snow.value=snowing?.87:0;
-    verge.color.set(mood.tree).multiplyScalar(.46);
-    sun.color.set(mood.sun);sun.intensity=mood.si;
-    water.material.uniforms.sunColor.value.set(mood.sun).multiplyScalar(mood.si*.29);
-    water.material.uniforms.waterColor.value.set(0x0e7288).multiplyScalar(mood.si*.33);
-    sky_light.intensity=mood.hemi;sky.material.color.set(mood.sky);
-    scene.background.set(mood.bg);
-    scene.fog.color.set(snowing&&mode===0?0xd5e1ea:mood.fog);
-    scene.fog.density=(snowing?.0062:.0039)*(mountain?.8:1);
-    stars.visible=mode===2&&!snowing;
-    warmWindows.emissive.set(0xffbf68);warmWindows.emissiveIntensity=mood.glow*.44;
-    flakes.visible=snowing;
-    // Trees use an unlit material, so they are tinted by hand to match the light.
-    pine.color.set(mood.tree);
-  }
-  // Snowflakes are kept in a box around the camera and wrap as the train moves.
-  const flakeCount=1600,flakePos=new Float32Array(flakeCount*3);
-  for(let i=0;i<flakeCount;i++){flakePos[i*3]=rand()*60-30;flakePos[i*3+1]=rand()*26-6;flakePos[i*3+2]=rand()*60-30}
-  const flakeGeo=new T.BufferGeometry();flakeGeo.setAttribute('position',new T.BufferAttribute(flakePos,3));
-  const flakeMap=draw(64,64,c=>{
-    const g=c.createRadialGradient(32,32,0,32,32,32);
-    g.addColorStop(0,'#fff');g.addColorStop(.45,'#ffffffcc');g.addColorStop(1,'#ffffff00');
-    c.fillStyle=g;c.fillRect(0,0,64,64);
-  });
-  const flakes=new T.Points(flakeGeo,new T.PointsMaterial({size:.2,map:flakeMap,transparent:true,depthWrite:false}));
-  flakes.visible=false;flakes.frustumCulled=false;scene.add(flakes);
-  let lastTime=0;
-  function snowfall(time){
-    const dt=min(.1,max(0,time-lastTime));lastTime=time;
-    if(!snowing)return;
-    const c=camera.position,wrap=(v,center,size)=>center+((v-center+size*1.5)%size+size)%size-size/2;
-    for(let i=0;i<flakeCount;i++){
-      const k=i*3;
-      flakePos[k]=wrap(flakePos[k]+sin(time*.7+i)*.5*dt,c.x,60);
-      flakePos[k+1]-=(1.6+(i%7)*.18)*dt;
-      if(flakePos[k+1]<c.y-8)flakePos[k+1]+=26;
-      if(flakePos[k+1]>c.y+18)flakePos[k+1]-=26;
-      flakePos[k+2]=wrap(flakePos[k+2],c.z,60);
-    }
-    flakeGeo.attributes.position.needsUpdate=true;
-  }
-
   // The cab is mounted to the camera so the controls remain in reach on narrow screens.
   scene.add(camera);
   const cab=group(camera),wiper=group(cab,0,-.35,-.89);
   box(wiper,rubber,0,0,0,.015,.29,.018);
   box(wiper,dark,.14,.13,0,.53,.016,.018);
   wiper.rotation.z=-.21;
-  const ray=new T.Raycaster();
-  function hitPassenger(x,y) {
-    ray.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},camera);
-    const hits=ray.intersectObjects(people.filter(p=>p.person.visible).map(p=>p.person),true);
-    if(hits.length){
-      let node=hits[0].object;
-      while(node.parent!==scene)node=node.parent;
-      return people.findIndex(p=>p.person===node);
-    }
-    // Give small fingers some tolerance around each passenger.
-    let closest=-1,dist=32;
-    people.forEach(({person},i)=>{
-      if(!person.visible)return;
-      const q=person.position.clone();q.y+=people[i].top*.45;q.project(camera);
-      const d=Math.hypot((q.x+1)*innerWidth/2-x,(1-q.y)*innerHeight/2-y);
-      if(d<dist){closest=i;dist=d}
-    });
-    return closest;
-  }
   function setLesson({leg,n,target,signal,options}){
     junctions[leg].forEach(({board,lamp},index)=>{
       board.material=trackSign(options[index],index);
@@ -1009,7 +1053,7 @@ function alpineWorld(host, names, length, route='valley') {
   }
   const look=new V(),from=new V();
   function render(state,time){
-    const {s,phase,leg,n,speed,view,elapsed,marked}=state;
+    const {s,phase,leg,n,speed,view,elapsed}=state;
     const atStation=phase==='platform'||phase==='depart',counting=phase==='count'||phase==='boarding';
     const depot=phase==='depot', fork=phase==='track'||phase==='switched';
     const herding=phase==='animal'||phase==='shoo';
@@ -1036,31 +1080,7 @@ function alpineWorld(host, names, length, route='valley') {
     const boarding=phase==='boarding';
     const doorTime=1.85+n*.32;
     for(const {door,z,dir} of doors)door.position.z=z+dir*.65*(boarding?smooth(elapsed,0,.42)*(1-smooth(elapsed,doorTime-.45,doorTime)):0);
-    const compact=camera.aspect<.95 && n>3;
-    const cols=compact?Math.ceil(n/Math.ceil(n/3)):n;
-    const rows=Math.ceil(n/cols);
-    fill.visible=counting;
-    const order=[...marked];
-    for(const p of crowd)if(!people.includes(p))p.person.visible=false;
-    people.forEach(({person,body,joints,badge},i)=>{
-      const t=boarding?smooth(elapsed,.32+i*.32,1.27+i*.32):0;
-      person.visible=i<n && t<1 && (counting || s>(leg+1)*length-105);
-      if(!person.visible)return;
-      const row=Math.floor(i/cols);
-      const column=i%cols-(min(cols,n-row*cols)-1)/2;
-      const offset=column*(compact?1.26:1.03);
-      const startX=compact?-3.12-row*2.15:-3.7;
-      person.position.set(startX+(-1.42-startX)*t,.79+.15*t+yAt((leg+1)*length),-(leg+1)*length+15.49+offset*(1-t));
-      person.rotation.y=boarding ? PI/2+Math.atan(offset*.35) : -PI/2;
-      badge.visible=phase==='count' && (!!state.riderLetters || marked.has(i));
-      if(badge.visible){
-        badge.material=badgeFor(state.riderLetters?.[i]??order.indexOf(i)+1);
-        // Counteract the size of the passenger so every letter is equally prominent.
-        badge.scale.setScalar(state.riderLetters ? .66/person.scale.x : compact ? .46 : .43);
-      }
-      body.position.y=.012*sin(time*2+i)+.045*abs(sin(5*PI*t));
-      joints.forEach((leg,j)=>leg.rotation.x=sin(t*PI*6+j*PI)*.55);
-    });
+    const {compact,rows}=placeRiders(state,time,0,.79+yAt((leg+1)*length),-(leg+1)*length+15.49);
     const zoom=max(1,1.32/camera.aspect);
     const motion=state.reduced?0:min(speed/21,1);
     const bob=motion*(sin(s*.53)*.009+sin(time*4.8)*.012);
