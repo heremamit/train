@@ -1238,6 +1238,9 @@ function alpineWorld(host, names, length, route='valley', flying=false, driving=
     const lane=state.lane??0;
     const cabView=view===0&&!atStation&&!counting&&!fork&&!depot&&!herding&&!state.walking;
     const sideView=view===2&&!counting&&!atStation&&!herding&&!state.walking;
+    const reefView=sideView&&sea?smooth(-yAt(s),4,13):0;
+    // At speed, take in more of the reef ahead of the side window.
+    const reefPace=reefView*smooth(state.speed,8,46);
     if(!driving)placeCars(s,lane);
     cars.forEach((car,k)=>{
       car.visible=!driving && k<=(state.coaches??3) && !((cabView||state.walking)&&k===0 || sideView&&k===1);
@@ -1304,13 +1307,15 @@ function alpineWorld(host, names, length, route='valley', flying=false, driving=
     }else if(sideView&&driving){
       const a=auto.rotation.y;
       from.copy(auto.position);
-      from.set(from.x+.35*cos(a),carSpec.eye+bob,from.z-.35*sin(a));
-      look.set(from.x+12*cos(a)-sin(a)*7,carSpec.eye+(tubeAt(s)?1.96:-.3),from.z-12*sin(a)-cos(a)*7);
+      from.set(from.x+(.35+.46*reefView)*cos(a),carSpec.eye+bob,from.z-(.35+.46*reefView)*sin(a));
+      const lead=7-4*reefView+4*reefPace;
+      look.set(from.x+12*cos(a)-sin(a)*lead,carSpec.eye-.3+(2.68-carSpec.eye)*1.97*reefView,from.z-12*sin(a)-cos(a)*lead);
     }else if(sideView){
       const a=cars[1].rotation.y;
       from.copy(cars[1].position);
       from.set(from.x+1.45*cos(a),2.68+bob,from.z-1.45*sin(a));
-      look.set(from.x+12*cos(a)-sin(a)*9,2.12,from.z-12*sin(a)-cos(a)*9);
+      const lead=9-6*reefView+4*reefPace;
+      look.set(from.x+12*cos(a)-sin(a)*lead,2.12+.37*reefView,from.z-12*sin(a)-cos(a)*lead);
     }else if(cabView&&driving){
       from.set(xAt(s+.3,lane),carSpec.eye+bob,-s-.3);
       const signalFocus=phase==='signal'||phase==='green';
@@ -1344,7 +1349,7 @@ function alpineWorld(host, names, length, route='valley', flying=false, driving=
     }
     wiper.position.x=-camera.aspect*.24; wiper.position.y=-.47;
     wiper.scale.x=min(1,camera.aspect*.66);
-    camera.fov=state.walking?79:depot?48:fork||herding?48:atStation?51:counting?58:sideView?69:65;
+    camera.fov=state.walking?79:depot?48:fork||herding?48:atStation?51:counting?58:sideView?69-27*reefView+13*reefPace:65;
     if(depot && (driving||camera.aspect<.92)){
       const selection=document.getElementById('selection').getBoundingClientRect();
       const header=document.querySelector('#depot h2').getBoundingClientRect();

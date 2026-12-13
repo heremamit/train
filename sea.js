@@ -32,11 +32,16 @@ float seaCaustic(vec2 q){
       Object.assign(sh.uniforms,{seaTime:U.time,causticAmount:U.caustic,seaSurface:U.surface});
       let bend='';
       if(swim)bend+=`
-float seaPhase=seaSwim.x+seaTime*seaSwim.y;
-float seaBend=1.-smoothstep(-.8,.3,position.z);
-transformed.x+=sin(seaPhase-position.z*4.6)*seaBend*seaBend*.16+sin(seaPhase)*.025*max(position.z,0.);`;
+transformed.x+=fishBend(position.z)+.054*finFlex*sin(fishPhase()*.67+.6);
+transformed.y+=.034*abs(finFlex)*cos(fishPhase()*.67);
+transformed.z+=.013*abs(finFlex)*sin(fishPhase()*.67);`;
       if(flap)bend+=`
-transformed.y+=sin(seaTime*1.1+seaSwim.x-abs(position.x)*1.2)*pow(abs(position.x),1.6)*.2;`;
+float stroke=seaTime*1.35+seaSwim.x;
+float wing=max(abs(position.x)-.14,0.);
+float lift=sin(stroke-wing*1.55+position.z*.86);
+transformed.y+=lift*pow(wing,1.64)*.42;
+transformed.x-=sign(position.x)*wing*wing*.11*lift*lift;
+transformed.x+=.084*max(0.,-position.z-.38)*sin(stroke+position.z*3.);`;
       if(sway)bend+=`
 vec4 seaRoot=vec4(0.,0.,0.,1.);
 #ifdef USE_INSTANCING
@@ -53,12 +58,31 @@ vec4 seaW=vec4(transformed,1.);vec3 seaN=objectNormal;
 seaW=instanceMatrix*seaW;seaN=mat3(instanceMatrix)*seaN;
 #endif
 seaW=modelMatrix*seaW;vSeaPos=seaW.xyz;vSeaUp=normalize(mat3(modelMatrix)*seaN).y;`);
+      if(swim){
+        // Propagate the wave from shoulder to tail. Tilt the shading normal
+        // with the spine so reflected light travels across each stroke.
+        sh.vertexShader=`
+attribute float finFlex;
+`+sh.vertexShader.replace('attribute vec2 seaSwim;',`
+attribute vec2 seaSwim;
+float fishPhase(){return seaSwim.x+seaTime*seaSwim.y;}
+float fishBend(float z){
+  float t=fishPhase(),f=clamp(.36-z,0.,1.);
+  return (.012+.168*f*f)*sin(t+z*6.2)*(.79+.21*sin(t*.34));
+}
+`).replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
+objectNormal.z-=objectNormal.x*(fishBend(position.z+.006)-fishBend(position.z-.006))/.012;`);
+      }
       let finish='';
       if(caustics)finish+=`
 float seaDepth=seaSurface-vSeaPos.y;
 float seaC=seaCaustic(vSeaPos.xz*1.15+vec2(vSeaPos.y*.4,-vSeaPos.y*.22))*causticAmount*smoothstep(.3,2.5,seaDepth)*clamp(vSeaUp*.85+.15,0.,1.);
 outgoingLight+=diffuseColor.rgb*clamp(seaC,0.,1.5)*vec3(.8,.97,1.)*1.4;`;
-      if(swim||flap)finish+=`
+      if(swim)finish+=`
+float sheen=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),3.);
+float daylight=.22+.78*causticAmount;
+outgoingLight+=daylight*(diffuseColor.rgb*vec3(.21,.28,.32)+vec3(.08,.16,.22)*sheen*(.6+.4*vSeaUp));`;
+      if(flap)finish+=`
 outgoingLight+=diffuseColor.rgb*vec3(.21,.28,.32);
 outgoingLight+=vec3(.14,.24,.28)*pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.);`;
       if(fresnel)finish+=`
@@ -339,131 +363,119 @@ outgoingLight+=seaRim*vec3(.22,.36,.42);`;
       });
       m.castShadow=kind==='rock'||kind==='table';m.receiveShadow=true;chunk.add(m);
     }
-    anemones.set(lo,lists.anemone.map(o=>({x:o.p[0],y:o.p[1]+.45*o.size,z:o.p[2]})));
+    // Three consecutive chunks cover the nearby reef. Give each host a
+    // stable pair of residents even when a chunk behind us unloads.
+    const slot=T.MathUtils.euclideanModulo(Math.round(lo/(hi-lo)),3)*3;
+    anemones.set(lo,lists.anemone.map((o,i)=>({slot:slot+i,x:o.p[0],y:o.p[1]+.45*o.size,z:o.p[2]})));
   }
   const forget=lo=>anemones.delete(lo);
 
-  // Fish geometry: a streamlined body with a forked tail and fins. Fish face +Z
-  // and are one metre long before scaling. colour(c,t,v,side) paints the body
-  // from tail (t=0) to nose (t=1) and belly (v=-1) to back (v=1).
-  function fishGeo({body,fins,tailColour=fins,tall=1,wide=1,tail=1}){
-    const rings=28,around=14,H=.13*tall;
-    // Blunt head, deepest just ahead of the middle, tapering to a narrow tail stalk.
-    const height=t=>{
-      const c=.6;
-      if(t>c){const q=(t-c)/(1-c);return H*pow(max(0,1-pow(q,2.4)),1/2.4)}
-      const q=(c-t)/c;return H*max(.07,pow(max(0,1-pow(q,1.5)),1/1.5));
-    };
-    const width=t=>height(t)*.42*wide;
-    const pos=[],col=[],idx=[],c=new T.Color();
-    for(let r=0;r<=rings;r++){
-      const t=r/rings,z=-.5+t,h=height(t),w=width(t);
-      for(let a=0;a<around;a++){
-        const ang=a/around*PI*2,y=sin(ang),x=cos(ang);
-        pos.push(x*w,y*h,z);body(c,t,y,x);col.push(c.r,c.g,c.b);
-        if(r){const p=(r-1)*around,q=r*around;idx.push(p+a,p+(a+1)%around,q+a,p+(a+1)%around,q+(a+1)%around,q+a)}
-      }
-    }
-    const trunk=new T.BufferGeometry();
-    trunk.setAttribute('position',new T.Float32BufferAttribute(pos,3));
-    trunk.setAttribute('color',new T.Float32BufferAttribute(col,3));
-    trunk.setIndex(idx);trunk.computeVertexNormals();
-    // Fins are drawn in x-y (x towards the nose) and turned into the y-z plane.
-    const turn=new T.Matrix4().makeRotationY(-PI/2);
-    const fin=(points,x,y,z,extra=new T.Matrix4())=>new T.ShapeGeometry(new T.Shape(points.map(([a,b])=>new T.Vector2(a,b))))
-      .applyMatrix4(new T.Matrix4().makeTranslation(x,y,z).multiply(extra).multiply(turn));
-    const T0=tail;
-    const pieces=[
-      fin([[0,0],[-.2*T0,.18*T0],[-.25*T0,.17*T0],[-.14*T0,0],[-.25*T0,-.17*T0],[-.2*T0,-.18*T0]],0,0,-.47),
-      fin([[0,0],[.26,0],[.06,H*.95],[-.16,H*.55]],0,height(.45)*.92,-.08),
-      fin([[0,0],[.15,0],[-.06,-H*.65],[-.13,-H*.32]],0,-height(.3)*.9,-.2)
-    ];
-    for(const side of [-1,1])pieces.push(fin([[0,0],[-.13,.045],[-.16,-.015],[-.03,-.03]],side*width(.72)*.95,-H*.2,.22,new T.Matrix4().makeRotationY(-side*.6)));
-    const eyeT=.87,eyeY=height(eyeT)*.3,eyeX=width(eyeT)*sqrt(1-.09)+.004;
-    const parts=[[trunk,null,null],...pieces.map((g,i)=>[g,null,i?fins:tailColour])];
-    for(const side of [-1,1]){
-      parts.push([new T.SphereGeometry(.022,10,8),at(side*eyeX,eyeY,-.5+eyeT),0xe2dcc4]);
-      parts.push([new T.SphereGeometry(.013,8,6),at(side*(eyeX+.012),eyeY,-.5+eyeT+.004),0x07090c]);
-    }
-    const positions=[],normals=[],colours=[],k=new T.Color();
-    for(const [geo,matrix,paint] of parts){
-      const g=geo.index?geo.toNonIndexed():geo.clone();
-      if(matrix)g.applyMatrix4(matrix);
-      const p=g.attributes.position,n=g.attributes.normal,cc=g.attributes.color;
-      if(paint!=null)k.set(paint);
-      for(let i=0;i<p.count;i++){
-        positions.push(p.getX(i),p.getY(i),p.getZ(i));normals.push(n.getX(i),n.getY(i),n.getZ(i));
-        if(paint==null)colours.push(cc.getX(i),cc.getY(i),cc.getZ(i));else colours.push(k.r,k.g,k.b);
-      }
-    }
-    const out=new T.BufferGeometry();
-    out.setAttribute('position',new T.Float32BufferAttribute(positions,3));
-    out.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
-    out.setAttribute('color',new T.Float32BufferAttribute(colours,3));
-    return out;
-  }
-  // Countershading: darker back, paler belly.
-  const shade=(c,v,back,belly)=>c.set(belly).lerp(new T.Color(back),smooth(v,-.6,.7));
-  const bands=(t,list,w=.035)=>list.some(b=>abs(t-b)<w);
-  const species=[
-    {name:'blue tang',shoal:0,count:36,size:.46,speed:.9,lat:[6.8,26],alt:[1,7],swim:9,
-      geo:fishGeo({tall:1.6,wide:.8,body:(c,t,v)=>{shade(c,v,0x134ee0,0x4797fa);if(t<.1)c.set(0xf2c21a);else if(v>.05&&t>.22&&t<.75&&abs(v-.45-(t-.5)*.4)<.22)c.set(0x101828)},tailColour:0xffdd21,fins:0x0f2a7a})},
-    {name:'yellow tang',shoal:1,count:32,size:.38,speed:.8,lat:[6.8,24],alt:[.8,6],swim:10,
-      geo:fishGeo({tall:1.75,wide:.7,body:(c,t,v)=>shade(c,v,0xf0c419,0xffe25a),fins:0xf0c419})},
-    {name:'sergeant major',shoal:2,count:34,size:.3,speed:1,lat:[6.8,28],alt:[2,9],swim:11,
-      geo:fishGeo({tall:1.4,wide:.75,body:(c,t,v)=>{shade(c,v,0xc9c46a,0xe8ecf0);if(bands(t,[.25,.4,.55,.7])&&v>-.5)c.set(0x24282c)},fins:0xb9b48a})},
-    {name:'parrotfish',count:10,size:.75,speed:.7,lat:[7,30],alt:[.8,5],swim:6,
-      geo:fishGeo({tall:1.1,body:(c,t,v)=>{shade(c,v,0x1f9a86,0x5fd0b3);if(abs(sin(t*40+v*3))>.92)c.lerp(new T.Color(0xe6799b),.7);if(t>.9)c.set(0x3fc2a8)},fins:0xd06a8e})},
-    {name:'grouper',count:4,size:1.3,speed:.35,lat:[8,30],alt:[.4,1.5],swim:3.5,
-      geo:fishGeo({tall:1.05,wide:1.15,body:(c,t,v,x)=>{shade(c,v,0x5a4632,0xa08a6a);if(noise(t*30,v*6,x*6)>.25)c.multiplyScalar(.7)},fins:0x4a3828})},
-    {name:'silverside',count:150,size:.2,speed:1.4,school:true,swim:14,
-      geo:fishGeo({tall:.9,wide:.9,body:(c,t,v)=>{shade(c,v,0x3c5f7a,0xd9e4ea);if(abs(v-.1)<.07)c.set(0x9fb8c8)},fins:0xa8bccb})},
-    {name:'clownfish',count:12,size:.13,speed:.5,anemone:true,swim:12,
-      geo:fishGeo({tall:1.3,wide:.8,body:(c,t,v)=>{c.set(0xff6a10);if(bands(t,[.83,.52,.13],.045))c.set(0xf8f6f0);else if(bands(t,[.83,.52,.13],.065))c.set(0x15110e)},fins:0xff6a10})}
-  ];
+  const species=reefFish(T,draw,seaMaterial);
   const lifeRoot=group(scene);lifeRoot.visible=false;
-  const fishPaint=seaMaterial(new T.MeshStandardMaterial({vertexColors:true,roughness:.38,metalness:.08,side:T.DoubleSide}),{swim:true});
-  const silverPaint=seaMaterial(new T.MeshStandardMaterial({vertexColors:true,roughness:.25,metalness:.55,side:T.DoubleSide}),{swim:true});
-  const fish=[];
+  const fish=[],nearby=[],fishView=new T.Frustum(),projection=new T.Matrix4(),bounds=new T.Sphere();
+  const range=112;
   for(const sp of species){
-    const m=new T.InstancedMesh(sp.geo,sp.school?silverPaint:fishPaint,sp.count);
+    const m=new T.InstancedMesh(sp.geo,sp.material,sp.count);
     const swim=new Float32Array(sp.count*2);
-    for(let i=0;i<sp.count;i++){swim[i*2]=rand()*20;swim[i*2+1]=sp.swim*(.85+rand()*.3)}
-    sp.geo.setAttribute('seaSwim',new T.InstancedBufferAttribute(swim,2));
+    const groupSize=sp.groupSize||1;
+    const groups=sp.count/groupSize;
+    const origin=rand()*range;
+    const resident=sp.size>=.55;
+    let school;
+    for(let i=0;i<sp.count;i++){
+      const member=i%groupSize;
+      if(!member){
+        const n=i/groupSize;
+        const outer=groupSize>2&&n%4>=2;
+        school={start:origin+(n+rand()*.33)*range/groups,phase:rand()*PI*2,
+          side:n%2?1:-1,speed:(rand()<.5?-1:1)*(.55+rand()*.42),
+          distance:outer?11+rand()*6:6.65+rand()**2*(resident?1.85:3),
+          level:resident?1.64+rand()*1.08:1.32+rand()*(outer?4.8:3.33)};
+      }
+      const offset=new V(rand()-.5,rand()-.5,rand()-.5);
+      if(groupSize===1&&resident){
+        offset.y*=.33;
+      }else if(groupSize===2){
+        offset.z=offset.z*.36+(member-.5)*1.33;
+        offset.y=offset.y*.36+(member-.5)*.53;
+      }else if(groupSize>2){
+        offset.x*=1.28;
+        offset.y=offset.y*.56+.34*(member%3-1);
+        offset.z=offset.z*.27+.73*(Math.floor(member/3)-1)+.2*(member%3);
+      }
+      const stroke=rand()*20,rate=sp.swim*(.85+rand()*.3);
+      fish.push({sp,i,school,stroke,rate,size:sp.size*(.86+rand()*.29),phase:rand()*99,offset,ring:rand()});
+    }
+    sp.geo.setAttribute('seaSwim',new T.InstancedBufferAttribute(swim,2).setUsage(T.DynamicDrawUsage));
+    m.instanceMatrix.setUsage(T.DynamicDrawUsage);
     m.frustumCulled=false;lifeRoot.add(m);sp.mesh=m;
-    for(let i=0;i<sp.count;i++)fish.push({sp,i,size:sp.size*(.8+rand()*.4),phase:rand()*99,
-      offset:new V((rand()-.5),(rand()-.5),(rand()-.5)),ring:rand()});
   }
-  // Manta rays: wide flat wings that flap slowly.
+  // One strip for the back, another for the belly. Map the markings in
+  // body space so they follow the wings as the tips curl on each stroke.
+  const mantaMap=draw(1024,1024,c=>{
+    c.fillStyle='#18222e';c.fillRect(0,0,1024,512);
+    c.fillStyle='#edf2ec';c.fillRect(0,512,1024,512);
+    for(const side of [-1,1]){
+      c.save();c.translate(512,274);c.scale(side*460,-460);
+      const shoulder=new Path2D('M.075 .46 Q.14 .13 .48 .06 Q.29 .16 .24 .33 L.14 .47Z');
+      c.fillStyle='#b1c2c8';c.fill(shoulder);
+      c.translate(0,-512/460);
+      c.fillStyle='#344453';
+      c.fill(new Path2D('M.13 .45 Q.58 .02 .8 .045 L.18 -.25 Q.68 -.17 1.08 .01 L.2 .53Z'));
+      c.lineCap='round';
+      for(let i=0;i<5;i++){
+        c.save();c.translate(.037,.29-.045*i);
+        c.strokeStyle='#46505b';c.lineWidth=.008;
+        c.stroke(new Path2D('M0 0 Q.055 -.025 .123 -.003'));
+        c.restore();
+      }
+      for(let i=1;i<=43;i++){
+        const x=.05+.22*abs(sin(i*77)),z=-.007-.19*abs(sin(i*4.1+side));
+        c.beginPath();c.arc(x,z,.003+.011*cos(i*8.1)**4,0,PI*2);c.fill();
+      }
+      c.restore();
+    }
+    c.fillStyle='white';c.fillRect(0,0,32,32);
+  });
   const mantaGeo=(()=>{
-    const cols=36,rows=12,pos=[],col=[],idx=[],c=new T.Color();
+    const cols=60,rows=20,pos=[],idx=[];
     for(const face of [1,-1]){
       const base=pos.length/3;
       for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
-        const u=i/cols*2-1,v=j/rows,lead=.55-.5*abs(u)*abs(u)*.9-.05*abs(u),trail=-.38+.43*pow(abs(u),.8);
-        const z=lead+(trail-lead)*v,thick=.15*pow(1-abs(u),1.6)*pow(sin(PI*v),.7)+.004;
-        pos.push(u*1.05,face*thick,z);
-        if(face>0){c.set(0x1c2226);if(abs(u)>.12&&abs(u)<.42&&v<.35)c.lerp(new T.Color(0xd8dcdc),.75)}
-        else c.set(0xe9ecec);
-        col.push(c.r,c.g,c.b);
+        const u=i/cols*2-1,w=abs(u),v=j/rows;
+        const lead=.48-.46*pow(w,1.35),trail=-.44+.46*pow(w,.68);
+        const z=lead+(trail-lead)*v;
+        const thick=(.085*pow(1-w,1.45)+.055*Math.exp(-35*u*u))*pow(sin(PI*v),.58);
+        pos.push(u*1.05,face*thick+.038*w*w,z);
         if(i&&j){
-          const a=base+j*(cols+1)+i,b=a-1,d=a-(cols+1),e=d-1;
-          if(face>0)idx.push(e,a,b,e,d,a);else idx.push(e,b,a,e,a,d);
+          const a=base+j*(cols+1)+i,b=a-1,d=a-cols-1,e=d-1;
+          if(face>0)idx.push(e,b,a,e,a,d);else idx.push(e,a,b,e,d,a);
         }
       }
     }
     const g=new T.BufferGeometry();
-    g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));
+    g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
     g.setIndex(idx);g.computeVertexNormals();
-    const tail=new T.CylinderGeometry(.018,.006,.9,5).rotateX(PI/2).translate(0,0,-.75);
-    const horns=[-1,1].map(s=>new T.SphereGeometry(1,10,8).applyMatrix4(at(s*.1,-.02,.58,.03,.02,.09)));
-    const full=merged([[g,null,(cc,x,y)=>cc.set(y>=0?0x1c2226:0xe9ecec)],[tail,null,0x1c2226],...horns.map(h=>[h,null,0x1c2226])]);
-    // Keep the white shoulder marks from the grid colours.
-    const gc=g.toNonIndexed().attributes.color,fc=full.attributes.color;
-    for(let i=0;i<gc.count;i++)fc.setXYZ(i,gc.getX(i),gc.getY(i),gc.getZ(i));
+    const dark=0x18222e;
+    const tail=new T.CylinderGeometry(.016,.002,1.04,8,24).rotateX(PI/2).translate(0,0,-.87);
+    const parts=[[g,null,0xffffff],[tail,null,dark],
+      [new T.SphereGeometry(1,16,10),at(0,-.014,.465,.113,.021,.021),0x070b10],
+      [new T.SphereGeometry(1,12,8),at(0,.047,-.32,.014,.074,.084,-.66),dark]];
+    for(const side of [-1,1]){
+      const horn=new T.CatmullRomCurve3([new V(side*.12,0,.355),new V(side*.122,-.012,.48),new V(side*.098,.004,.605)]);
+      parts.push([new T.TubeGeometry(horn,10,.031,10,false),null,(c,x,y)=>c.set(y<-.02?0xbfcbd1:dark)],
+        [new T.SphereGeometry(1,12,8),at(side*.15,.012,.408,.026,.023,.035),dark],
+        [new T.SphereGeometry(.014,10,8),at(side*.17,.016,.417),0x05080b]);
+    }
+    const full=merged(parts),p=full.attributes.position,uv=[];
+    for(let i=0;i<p.count;i++){
+      if(i>=idx.length)uv.push(.015,.985);
+      else uv.push(.5+p.getX(i)*460/1024,1-(274-p.getZ(i)*460)/1024-(i<idx.length/2?0:.5));
+    }
+    full.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
     return full;
   })();
-  const mantas=new T.InstancedMesh(mantaGeo,seaMaterial(new T.MeshStandardMaterial({vertexColors:true,roughness:.5,side:T.DoubleSide}),{flap:true}),2);
+  const mantas=new T.InstancedMesh(mantaGeo,seaMaterial(new T.MeshStandardMaterial({map:mantaMap,vertexColors:true,roughness:.5,side:T.DoubleSide}),{flap:true}),2);
   mantaGeo.setAttribute('seaSwim',new T.InstancedBufferAttribute(new Float32Array([0,1,2.4,1]),2));
   mantas.frustumCulled=false;mantas.castShadow=true;lifeRoot.add(mantas);
   const rays=[0,1].map(i=>({i,size:3.6+i*.6,phase:i*3,kind:'manta'}));
@@ -621,19 +633,30 @@ outgoingLight+=seaRim*vec3(.22,.36,.42);`;
   }
   const stale=(o,cs,lo,hi)=>o.x==null||o.leg!==Math.floor(cs/length)||-o.z<cs-55||-o.z>cs+75||-o.z<lo-40||-o.z>hi+40;
   const schools=[0,1,2].map(i=>({phase:i*2,mill:i===0}));
-  // Small groups of reef fish cruise parallel to the windows. Each follows
-  // its own path in world space, wrapping only well beyond the fog.
-  const shoals=Array.from({length:8},(_,i)=>({side:i%2?1:-1,phase:rand()*PI*2,offset:i*13}));
-  function patrol(o,cs,lo,hi,time){
-    const progress=o.offset+time*.79*o.side;
-    const s=cs+T.MathUtils.euclideanModulo(progress-cs+52,104)-52;
-    o.visible=s>=lo&&s<=hi;
-    if(!o.visible)return;
-    const wave=time*.42+o.phase;
-    const dx=o.side*(7.75+.68*sin(wave));
-    o.x=xAt(s)+dx;o.z=-s;
-    o.y=min(seaLevel-1.55,yAt(s)+3.67+1.32*sin(o.phase)+.38*cos(wave));
-    o.heading=yaw(s)+(o.side>0?PI:0)-.32*cos(wave);
+  // A group follows a winding line in world space. Trailing fish reach the
+  // same turn a little later and make smaller corrections of their own.
+  const nextPoint=new V();
+  function swimPath(p,f,s,t){
+    const {school,phase,offset}=f;
+    const wave=s*.19+school.phase+t*.24;
+    const lateral=school.distance+offset.x+.49*sin(wave)+.12*sin(phase+t*.88);
+    const x=school.side*max(5.92,lateral);
+    const rise=.31*cos(.63*wave)+offset.y+.1*sin(t*1.13+phase);
+    const y=max(height(s,x)+.68,yAt(s)+school.level+rise);
+    p.set(xAt(s)+x,min(seaLevel-.75,y),-s);
+  }
+  function cruise(f,cs,lo,hi,time){
+    const {school,phase,offset}=f;
+    const progress=school.start+time*school.speed+offset.z+.17*sin(phase+time*.94);
+    const s=cs+T.MathUtils.euclideanModulo(progress-cs+range/2,range)-range/2;
+    if(s<lo||s>hi)return false;
+    swimPath(temp.position,f,s,time);
+    swimPath(nextPoint,f,s+.12*(school.speed+.16*cos(phase+time*.94)),time+.12);
+    nextPoint.sub(temp.position);
+    const heading=atan2(nextPoint.x,nextPoint.z);
+    const pitch=-atan2(nextPoint.y,Math.hypot(nextPoint.x,nextPoint.z));
+    temp.rotation.set(pitch,heading,.13*sin(phase+time*.92),'YXZ');
+    return true;
   }
   function update(time){
     const dt=min(.1,max(0,time-last));last=time;U.time.value=time;
@@ -687,44 +710,45 @@ outgoingLight+=seaRim*vec3(.22,.36,.42);`;
       if(stale(sc,cs,lo,hi)){place(sc,cs,lo,hi,[11,22],[3,8],sc.x==null);sc.leg=leg}
       wander(sc,dt,sc.mill?.25:1.3,lo,hi);
     }
-    for(const o of shoals)patrol(o,cs,lo,hi,time);
-    const nearby=[];
-    for(const [,list] of anemones)for(const a of list)if(-a.z>cs-30&&-a.z<cs+160)nearby.push(a);
-
+    // Keep each pair close to one anemone while it passes the window.
+    nearby.fill(null);
+    for(const list of anemones.values())for(const a of list)if(abs(-a.z-cs)<51)nearby[a.slot]=a;
+    // Only submit fish in view. Pack stroke timing with each transform so
+    // passing a window edge never resets another fish's tail beat.
+    camera.updateMatrixWorld();
+    fishView.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    for(const sp of species)sp.mesh.count=0;
     for(const f of fish){
-      const sp=f.sp;
-      if(sp.school){
+      const {sp,phase,offset}=f;
+      if(sp.name==='silverside'){
         const sc=schools[f.i%3];
         if(sc.mill){
-          // A bait ball circles around its centre.
-          const a=f.phase+time*(.55+f.ring*.25),r=1.2+f.ring*2.6;
-          temp.position.set(sc.x+cos(a)*r,sc.y+f.offset.y*2.4+.3*sin(time+f.phase),sc.z+sin(a)*r);
-          temp.rotation.set(0,-a,0);
+          const a=phase+time*(.55+f.ring*.25),r=1.2+f.ring*2.6;
+          temp.position.set(sc.x+cos(a)*r,sc.y+offset.y*2.4+.3*sin(time+phase),sc.z+sin(a)*r);
+          temp.rotation.set(-.1*cos(time+phase),-a,.16,'YXZ');
         }else{
-          const h=sc.heading,ox=f.offset.x*4,oz=f.offset.z*6,oy=f.offset.y*2;
-          temp.position.set(sc.x+ox*cos(h)+oz*sin(h)+.2*sin(time*1.3+f.phase),sc.y+oy,sc.z-ox*sin(h)+oz*cos(h));
-          temp.rotation.set(-sc.climb*.08,h+.08*sin(time*2+f.phase),0);
+          const h=sc.heading,ox=offset.x*4,oz=offset.z*6,oy=offset.y*2;
+          temp.position.set(sc.x+ox*cos(h)+oz*sin(h)+.2*sin(time*1.3+phase),sc.y+oy,sc.z-ox*sin(h)+oz*cos(h));
+          temp.rotation.set(-sc.climb*.08,h+.08*sin(time*2+phase),.09*sin(time+phase),'YXZ');
         }
-      }else if(sp.shoal!=null&&f.i<24){
-        const sc=shoals[(f.i+sp.shoal*3)%shoals.length];
-        if(!sc.visible){temp.scale.setScalar(0);temp.updateMatrix();sp.mesh.setMatrixAt(f.i,temp.matrix);continue}
-        const z=f.offset.z*5+.23*sin(time+f.phase);
-        temp.position.set(sc.x+f.offset.x*1.59+z*Math.tan(yaw(-sc.z)),sc.y+f.offset.y*1.84+.21*sin(time*1.2+f.phase),sc.z+z);
-        temp.rotation.set(.12*cos(time+f.phase),sc.heading+.22*sin(time+f.phase),0);
-      }else if(sp.anemone){
-        const a=nearby[f.i%max(1,nearby.length)];
-        if(!a){temp.scale.setScalar(0);temp.updateMatrix();sp.mesh.setMatrixAt(f.i,temp.matrix);continue}
-        const ang=f.phase+time*.63+.28*sin(time*.7+f.phase),r=.35+.25*f.ring;
-        temp.position.set(a.x+cos(ang)*r,a.y+.15+.12*sin(time*1.7+f.phase),a.z+sin(ang)*r);
-        temp.rotation.set(0,-ang,0);
-      }else{
-        if(stale(f,cs,lo,hi)){place(f,cs,lo,hi,sp.lat,sp.alt,f.x==null);f.leg=leg}
-        wander(f,dt,sp.speed*(.8+.4*sin(time*.4+f.phase)),lo,hi);
-        temp.position.set(f.x,f.y,f.z);temp.rotation.set(-f.climb*.15,f.heading,0);
-      }
-      temp.scale.setScalar(f.size);temp.updateMatrix();sp.mesh.setMatrixAt(f.i,temp.matrix);
+      }else if(sp.name==='clownfish'){
+        const a=nearby[Math.floor(f.i/2)];
+        if(!a)continue;
+        const angle=phase+time*.94+.32*sin(time*.7+phase),r=.23+.15*f.ring;
+        temp.position.set(a.x+cos(angle)*r,a.y+.21+.1*sin(time*1.7+phase),a.z+sin(angle)*r);
+        temp.rotation.set(-.25*cos(time*1.7+phase),-angle,.17,'YXZ');
+      }else if(!cruise(f,cs,lo,hi,time))continue;
+      bounds.set(temp.position,f.size*.62);
+      if(!fishView.intersectsSphere(bounds))continue;
+      temp.scale.setScalar(f.size);temp.updateMatrix();
+      const index=sp.mesh.count++;
+      sp.mesh.setMatrixAt(index,temp.matrix);
+      sp.geo.attributes.seaSwim.setXY(index,f.stroke,f.rate);
     }
-    for(const sp of species)sp.mesh.instanceMatrix.needsUpdate=true;
+    for(const sp of species)if(sp.mesh.count){
+      sp.mesh.instanceMatrix.needsUpdate=true;
+      sp.geo.attributes.seaSwim.needsUpdate=true;
+    }
     for(const r of rays){
       if(stale(r,cs,lo,hi)){
         place(r,cs,lo,hi,[10.8,16],[5.4,9.8],r.x==null);
