@@ -1,6 +1,6 @@
 # Number Express
 
-[Play on GitHub Pages](https://heremamit.github.io/train/) or open [index.html](index.html) in a WebGL browser. The game includes its scenery, fonts and Three.js files. Spoken prompts use the browser’s speech synthesis. The game saves tickets, preferences and the last train and plane on this device when browser storage is available.
+[Play on GitHub Pages](https://heremamit.github.io/train/) or open [index.html](index.html) in a WebGL browser. The game includes its scenery, fonts and Three.js files. Spoken prompts use the browser’s speech synthesis. The game saves tickets, preferences and the last train, plane and car on this device when browser storage is available.
 
 ## Choose what to learn
 
@@ -21,8 +21,8 @@ In **Settings**, choose a group of three or leave **Auto** selected to practice 
 
 ## Your first car drive
 
-1. Choose **Car**, pick a subject and tap **Start drive**. Pick from 9 vehicles: a family car, sports car, taxi, police car, jeep, school bus, fire engine, ice-cream van and race car. Top speeds range from 180 km/h for the ice-cream van to 420 km/h for the race car. Choose the Valley, Mountain or Sea route and tap **Drive this car**.
-2. The road follows the railway's route on a three-lane road with street lamps. Match the sign at the stop, hold **Go** to speed up and **Brake** to slow down. The car stops by itself at traffic lights, forks and stops.
+1. Choose **Car**, pick a subject and tap **Start drive**. Pick from 9 vehicles: a family car, sports car, taxi, police car, jeep, school bus, fire engine, ice-cream van and race car. Top speeds range from 110 km/h for the school bus to 350 km/h for the race car. Each vehicle has its own acceleration and engine sound. Choose the Valley, Mountain or Sea route and tap **Drive this car**.
+2. The three-lane road follows the railway route. Match the sign at the stop, hold **Go** to speed up and **Brake** to slow down. The car slows for bends and stops automatically at traffic lights, forks and passenger stops. Tap the camera to switch between the outside, side window and driver’s seat views.
 3. Match the traffic light, choose the requested road at the fork, beep the horn if an animal is on the road, and count or find passengers at each stop. On the Sea route the road dives through the glass tunnel under the water.
 
 ## Your first train ride
@@ -47,7 +47,7 @@ Tap **Walk** before leaving the platform or while driving. Drag to look around a
 
 | Keyboard | Action |
 | --- | --- |
-| Left and right arrows during selection | Preview another train or plane |
+| Left and right arrows during selection | Preview another train, plane or car |
 | 1 through 9 | Choose a number in Numbers mode |
 | 1, 2, 3 | Pick the left, middle or right answer in letter modes |
 | A through Z | Choose a displayed English letter during a question |
@@ -68,7 +68,7 @@ Tap **Walk** before leaving the platform or while driving. Drag to look around a
 - `sea.js` builds the coral reef, glass tube, sea life and underwater light for the Sea route.
 - `flight.js` builds the aircraft, cockpit, airfields and flight paths. [Flight menu artwork](assets/flight.webp) appears on the home screen.
 - `hindi.js` lists the Hindi letters and plays their clips from `assets/hindi.mp3`.
-- `cars.js` defines the road vehicles and builds their bodies from side outlines with cut-out wheel arches.
+- `cars.js` defines vehicle speeds and acceleration, shapes the bodywork and glazing, and animates the wheels, lights and suspension.
 - `trains.js` defines the fleet and builds the additional engines. `cab.js` builds the walkable cab and its controls.
 - `assets/express.png` is the original project artwork. [Scenery notes](assets/scenery.md) list the generated textures and prompts.
 - Run `node tools/offline.mjs` after changing any scenery texture or the Hindi audio to update the local-file fallback. A web server loads the original files directly.

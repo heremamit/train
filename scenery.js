@@ -6,16 +6,16 @@ function railwayMaterials(T,paint,draw,texture,panorama,sky){
     return map;
   }
   const rock=tile('granite'),grass=tile('meadow'),gravel=tile('ballast');
-  const snow={value:0},exposure={value:1};
+  const snow={value:0},exposure={value:1},submersion={value:0};
   // Sample the same skyline as the cylindrical backdrop. Rolling stock uses the
   // reflected eye vector, so highlights travel across curved shells on bends.
   function enamel(mat,amount=.11,windowPane=false){
     mat.onBeforeCompile=shader=>{
-      Object.assign(shader.uniforms,{horizon:{value:panorama},tint:{value:sky.material.color},exposure,shine:{value:amount},pane:{value:windowPane}});
+      Object.assign(shader.uniforms,{horizon:{value:panorama},tint:{value:sky.material.color},exposure,submersion,shine:{value:amount},pane:{value:windowPane}});
       shader.fragmentShader=`
         uniform sampler2D horizon;
         uniform vec3 tint;
-        uniform float exposure, shine;
+        uniform float exposure, shine, submersion;
         uniform bool pane;
       `+shader.fragmentShader.replace('#include <opaque_fragment>',`
         vec3 eye=normalize(vViewPosition);
@@ -28,6 +28,15 @@ function railwayMaterials(T,paint,draw,texture,panorama,sky){
         // The dark track bed under the horizon and an overhanging sun visor.
         float line=.025*sin(43.*u)+.012*sin(122.*u)+.008*sin(245.*u);
         env=mix(vec3(.026,.043,.035),env,smoothstep(-.19+line,-.16+line,ray.y));
+        // Replace mountain reflections below the waterline with filtered
+        // skylight and the alternating dark frame and bright sill of the tube.
+        if(submersion>0.){
+          float rib=pow(max(0.,cos(u*42.+ray.y*3.)),14.);
+          vec3 blue=mix(vec3(.008,.039,.065),vec3(.19,.76,.96),smoothstep(-.3,1.,ray.y));
+          blue*=1.-rib*.55;
+          blue+=vec3(.66,.84,.86)*exp(-abs(ray.y+.12)*60.);
+          env=mix(env,blue,submersion);
+        }
         env*=tint*exposure;
         if(pane){
           outgoingLight=outgoingLight*.55+env*vec3(.58,.85,1.)*(shine+.42*fresnel)
@@ -81,7 +90,7 @@ function railwayMaterials(T,paint,draw,texture,panorama,sky){
     c.fillStyle=gradient;c.fillRect(0,0,128,128);
   });
   const shadow=new T.MeshBasicMaterial({map:shade,depthWrite:false,transparent:true,opacity:.68});
-  return {enamel,rock,ground,ballast,ties,concrete,paving,shadow,snow,exposure};
+  return {enamel,rock,ground,ballast,ties,concrete,paving,shadow,snow,exposure,submersion};
 }
 
 // The Alpine Express carries an illuminated destination board and a painted

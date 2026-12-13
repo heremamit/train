@@ -128,7 +128,8 @@
   function rolling(v){
     if(!ctx)return;
     const t=ctx.currentTime;
-    echo.gain.setTargetAtTime(world?.inTunnel?.(state.s)?1:0,t,.16);
+    const reflection=world?.inTunnel?.(state.s) ? 1 : world?.inTube?.(state.s) ? .47 : 0;
+    echo.gain.setTargetAtTime(reflection,t,.16);
     if(flying()){
       const power=Math.min(1,v*3.6/vehicle().speed);
       wind.gain.setTargetAtTime(power*.26,t,.25);filter.frequency.setTargetAtTime(400+power*1400,t,.2);
@@ -137,10 +138,16 @@
       return;
     }
     if(driving()){
-      // Engine revs climb through each gear and drop on the shift.
-      const kmh=v*3.6,gear=Math.min(6,Math.floor(kmh/45)),rev=(kmh-gear*45)/45;
-      wind.gain.setTargetAtTime(Math.min(.22,v*.006),t,.12);filter.frequency.setTargetAtTime(300+Math.min(v,60)*18,t,.12);
-      whine.gain.setTargetAtTime(v>.3?.05:.02,t,.08);motor.frequency.setTargetAtTime(48+rev*70+gear*8,t,.08);
+      // Each upshift drops engine speed. Low-revving heavy vehicles have
+      // a lower firing frequency than the sports and racing engines.
+      const car=vehicle()||autos[0],ratio=v*3.6/car.speed;
+      const shift=[.21,.35,.51,.69,.85,1].find(f=>ratio<=f)||1;
+      const load=state.power===2?1:.52;
+      const redline=car.length>7?103:car.model==='racer'?315:car.pull>6?228:167;
+      wind.gain.setTargetAtTime(Math.min(.21,v*.0045),t,.19);
+      filter.frequency.setTargetAtTime(190+Math.min(v,80)*17,t,.19);
+      whine.gain.setTargetAtTime(v>.1?.064*load:0,t,.085);
+      motor.frequency.setTargetAtTime(32+(redline-32)*ratio/shift,t,.12);
       return;
     }
     // Rumble and wind level off at high speed so the maglev stays pleasant to hear.
@@ -288,7 +295,7 @@
     const activity=letters()?'At the station, tap the passenger carrying the letter on your ticket, or pick the matching letter below.':
       'At the station, count people and animals together, then choose the total.';
     if(driving()){
-      dialog('How to drive','<p>Pick a car, then match the sign at the stop. Hold the green pedal to speed up and the red pedal to brake. The car stops at traffic lights and stops by itself.</p><p>Match the traffic light, then choose the requested road at the fork. Beep the horn if an animal is on the road! Try the Mountain road, or Sea to drive through the glass tunnel under the water.</p><p>'+activity+' Earn a ticket at each stop.</p>'+action('again','Start drive',true));
+      dialog('How to drive','<p>Pick a car, then match the sign at the stop. Hold the green pedal to speed up and the red pedal to brake. The car slows for bends and stops automatically at traffic lights, forks and passenger stops.</p><p>Match the traffic light, then choose the requested road at the fork. Beep the horn if an animal is on the road! Try the Mountain road, or Sea to drive through the glass tunnel under the water.</p><p>'+activity+' Earn a ticket at each stop.</p>'+action('again','Start drive',true));
       return;
     }
     if(flying()){
@@ -447,7 +454,7 @@
   };
   $('#start').onclick=start;
   function beginLeg(){
-    state.s=state.leg*length;state.target=route[state.leg];state.cleared=false;state.diveHint=false;
+    state.acceleration=0;state.s=state.leg*length;state.target=route[state.leg];state.cleared=false;state.diveHint=false;
     if(flying())$('#altitude').textContent='0 m high';
     state.departureLane=state.leg?(state.lane??0):0;
     state.lane=null;state.n=letters()?3:state.target;
@@ -737,11 +744,11 @@
     if(!tickets.includes(state.target))tickets.push(state.target);
     persist();
     const final=state.leg===route.length-1;
-    dialog(final?(flying()?'Flight complete!':'Summit reached!'):'Ticket earned!',grid(final?route:[state.target])+score()+
+    dialog(final?(flying()?'Flight complete!':names.at(-1)+' reached!'):'Ticket earned!',grid(final?route:[state.target])+score()+
       action('next',final?(flying()?'Fly again':driving()?'Drive again':'Ride again'):flying()?'Next gate':driving()?'Next stop':'Next platform',true)+action('exit','Main menu'),true);
     chime();
     if(hindi())sayHindi('ticket',state.target);
-    else say(final?(flying()?'Flight complete!':'You made it to the summit!'):
+    else say(final?(flying()?'Flight complete!':'You made it to '+names.at(-1)+'!'):
       'You earned ticket '+(letters()?'':'number ')+state.target+'!');
     $('#next').onclick=()=>{
       if(final){home();start();return}
@@ -810,14 +817,28 @@
       notice('Under the sea! Look for the fish',3);say('Here we go, under the sea! Can you see the fish and the turtles?');
     }
     const remaining=target-state.s;
-    // The accelerator pulls harder at low speed and fades towards the train's top speed.
-    // Climbing a mountain grade holds the train back; coasting slowly loses speed.
-    const top=vehicle().speed/3.6,grade=world.grade(state.s),v0=state.speed;
-    const {pull,brake}=trainRates(top,!state.cleared&&!herd?.gone);
-    const acc=state.power===2?pull*Math.pow(Math.max(0,1-v0/top),.3)-grade*5
-      :state.power===0?-Math.max(6.5,v0/4):-.18-grade*5;
+    const car=driving(),spec=vehicle(),top=spec.speed/3.6,grade=world.grade(state.s),v0=state.speed;
+    const {pull,brake}=car?{pull:spec.pull,brake:spec.length>7?4.5:6.6}:trainRates(top,!state.cleared&&!herd?.gone);
+    let acc;
+    if(car){
+      const throttle=pull*Math.max(0,1-(v0/top)**2)**.72;
+      const coast=-.13-.00036*v0*v0;
+      acc=(state.power===2?throttle:state.power===0?-brake*1.18:coast)-9.81*grade;
+      // Look through the next bend and leave enough room to slow down.
+      const lateral=spec.length>7?2.4:spec.pull>6?7:4;
+      const horizon=v0*v0/(2*brake)+20;
+      for(let d=0;d<horizon;d+=10){
+        const curvature=Math.abs(world.curvature(state.s+d,state.lane??0));
+        if(curvature<.00001)continue;
+        const safeSpeed=Math.sqrt(lateral/curvature+2*brake*d);
+        acc=Math.min(acc,Math.max(-brake,(safeSpeed-v0)*2));
+      }
+    }else{
+      acc=state.power===2?pull*Math.pow(Math.max(0,1-v0/top),.3)-grade*5
+        :state.power===0?-Math.max(6.5,v0/4):-.18-grade*5;
+    }
     let v=Math.max(0,Math.min(top,v0+acc*dt));
-    // Automatic braking always stops the train at its next stop.
+    // Reserve enough distance for the next automatic stop.
     const limit=Math.sqrt(2*brake*Math.max(0,remaining))+.4;
     if(v>limit){
       v=Math.max(limit,v0-1.5*brake*dt);
@@ -836,14 +857,18 @@
     const prev=state.s;
     state.s=world.advance(prev,(state.speed+v)*.5*dt,state.lane);
     state.speed=v;
-    if(Math.floor(prev/12)!==Math.floor(state.s/12)){
+    if(car&&dt>0){
+      state.acceleration+=(clamp((v-v0)/dt,-9,9)-state.acceleration)*(1-Math.exp(-dt*6));
+    }
+    if(!car&&Math.floor(prev/12)!==Math.floor(state.s/12)){
       air(.21,.19,310);air(.18,.14,450,.087);
       if(vehicle().model==='steam'){
         air(.5,.27,690);air(.48,.23,575,.26);
       }
     }
     if(state.s>=target-.045){
-      state.s=target;state.speed=0;air(1.1,.18,840);
+      state.s=target;state.speed=0;state.acceleration=0;
+      if(!car||spec.length>7)air(1.1,.18,840);
       ask(stop);
     }
     instruments();

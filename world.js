@@ -405,7 +405,13 @@ function alpineWorld(host, names, length, route='valley', flying=false, driving=
   const lead=length-300;
   const localAt=s=>s-length*Math.floor(s/length);
   const featureAt=s=>localAt(s)-lead;
-  const spread=s=>7.6*smooth(featureAt(s),153,182)*(1-smooth(featureAt(s),207,241));
+  const spread=s=>s<0?0:7.6*smooth(featureAt(s),153,182)*(1-smooth(featureAt(s),207,241));
+  const laneWidth=3.04;
+  // Begin changing lanes on the common pavement before the median opens.
+  const laneCentre=s=>{
+    const u=featureAt(s);
+    return laneWidth+(s<0?0:(7.6-laneWidth)*smooth(u,164,182)*(1-smooth(u,207,226)));
+  };
   const xAt=(s,lane=0)=>{
     const u=featureAt(s), side=Math.floor(s/length)%2 ? -1 : 1;
     const bend=s<0?0:side*27*smooth(u,30,120)*(1-smooth(u,184,242));
@@ -414,9 +420,14 @@ function alpineWorld(host, names, length, route='valley', flying=false, driving=
     // station alignment before the signal. Gentle curves suit the faster trains.
     const run=(a,b)=>smooth(u0,a,a+300)*(1-smooth(u0,b-300,b));
     const wind=s<0?0:-side*36*sin(2*PI*u0/1200)*(run(900,3300)+run(4400,lead));
+    if(driving&&lane){
+      const merge=smooth(u,151,165)*(1-smooth(u,226,244));
+      return bend+wind+lane*laneCentre(s)*merge;
+    }
     return bend+wind+lane*spread(s);
   };
   const yaw=(s,lane=0)=>-Math.atan(xAt(s+.5,lane)-xAt(s-.5,lane));
+  const curvature=(s,lane)=>(yaw(s+3,lane)-yaw(s-3,lane))*cos(yaw(s,lane))/6;
   // Sea mode dives into a glass tube on the seabed for the middle of every leg.
   const diveLo=700,diveHi=3100,depth=16,seaLevel=-.6;
   const coastAt=s=>!sea||s<0||s>=end?0:smooth(localAt(s),diveLo-260,diveLo+60)*(1-smooth(localAt(s),diveHi-60,diveHi+260));
@@ -454,7 +465,7 @@ function alpineWorld(host, names, length, route='valley', flying=false, driving=
     const edge=spread(s)*1.6;
     if(sea){
       // The coast falls away into a wide bay. Near the line the seabed carries the tube.
-      const land=-.36+smooth(d,3+edge,12+edge)*(roll+hills);
+      const land=max(-.52,-.36+smooth(d,3+edge,12+edge)*(roll+hills));
       const c=coastAt(s)*(1-smooth(d,190,250));
       if(c<=0)return land;
       const bed=-depth-4+1.6*sin(.031*s+x*.045)+1.1*sin(.013*s-x*.07)+5*pow(max(0,sin(.0045*s+x*.013)),4);
@@ -509,30 +520,64 @@ function alpineWorld(host, names, length, route='valley', flying=false, driving=
       }
     }
   }
-  // In car mode a three-lane road follows the same line as the rails.
-  const asphaltMap=draw(256,256,(c,w,h)=>{
-    c.fillStyle='#3b3e42';c.fillRect(0,0,w,h);
-    for(let i=0;i<14000;i++){
-      c.fillStyle=rand()>.5?'#ffffff12':'#00000020';
-      c.fillRect(rand()*w,rand()*h,1+rand()*2,1+rand()*2);
+  // Sweep three continuous ribbons. At a fork only the two outer lanes
+  // move apart, leaving one driving line under each overhead sign.
+  function buildRoad(){
+    const surface=draw(384,1024,(c,w,h)=>{
+      c.fillStyle='#55575a';c.fillRect(0,0,w,h);
+      for(let i=0;i<94000;i++){
+        c.fillStyle=rand()>.5?'#fff9ea22':'#0a11182c';
+        c.fillRect(rand()*w,rand()*h,1+rand()*2,1+rand()*2);
+      }
+      for(const x of [.24,.76]){
+        const wear=c.createLinearGradient((x-.165)*w,0,(x+.165)*w,0);
+        wear.addColorStop(0,'#12191e00');wear.addColorStop(.5,'#12191e35');wear.addColorStop(1,'#12191e00');
+        c.fillStyle=wear;c.fillRect((x-.165)*w,0,.33*w,h);
+      }
+    });
+    surface.wrapS=surface.wrapT=T.RepeatWrapping;surface.anisotropy=8;
+    const asphalt=paint(0xffffff,{map:surface,bumpMap:surface,bumpScale:.003,roughness:.87});
+    const stripe=paint(0xfff6db,{roughness:.7});
+    const dash=draw(8,256,(c,w,h)=>{c.fillStyle='#fff9e9';c.fillRect(0,0,w,h*.36)});
+    dash.wrapT=T.RepeatWrapping;dash.anisotropy=8;
+    const broken=paint(0xffffff,{map:dash,alphaTest:.48});
+    const half=laneWidth/2;
+    function lay(parent,lo,hi){
+      for(const lane of [-1,0,1]){
+        const pos=(s,[dx,y])=>{
+          // Keep the fork cross sections at the same Z as the steering path.
+          const a=yaw(s)*(1-smooth(spread(s),0,2)),x=dx+lane*laneCentre(s);
+          return [xAt(s)+x*cos(a),yAt(s)+y,-s-x*sin(a),dx/laneWidth+.5,s/9];
+        };
+        strip(parent,asphalt,lo,hi,1,[[-half,0],[half,0]],pos);
+        if(!lane){
+          for(const d of [-1,1])strip(parent,broken,lo,hi,1,[[d*half-.065,.009],[d*half+.065,.009]],pos);
+          continue;
+        }
+        const edge=lane*(half-.194);
+        strip(parent,stripe,lo,hi,1,[[edge-.074,.008],[edge+.074,.008]],pos);
+        strip(parent,ballast,lo,hi,1,lane<0?[[-half-.68,-.46],[-half,0]]:[[half,0],[half+.68,-.46]],pos);
+        // A second solid line only where the lanes separate.
+        const inner=-lane*(half-.16);
+        if(featureAt(hi)>=153&&featureAt(lo)<=241){
+          strip(parent,stripe,lo,hi,1,[[inner-.055,.008],[inner+.055,.008]],(s,[x,y])=>
+            pos(s,[x,laneCentre(s)>laneWidth+.09?y:-.015]));
+        }
+      }
+      for(let s=lo;s<hi;s+=9){
+        const u=featureAt(s);
+        if(s<0||inTunnel(s)||tubeAt(s)||bridge(s)>.01||u>119||localAt(s)<12)continue;
+        for(const d of [-1,1]){
+          const post=along(group(parent),s,d*5.03);
+          box(post,concrete,0,.025,0,.12,1.29,.12);
+          box(post,rubber,0,.49,0,.126,.22,.127);
+          box(post,d<0?chalk:yellow,0,.49,.07,.083,.114,.02);
+        }
+      }
     }
-    for(let i=0;i<6;i++){c.fillStyle='#00000018';c.fillRect(0,rand()*h,w,4+rand()*10)}
-    const at=x=>(x+4)/8*w;
-    c.fillStyle='#f2f0e6';
-    for(const x of [-3.65,3.65])c.fillRect(at(x)-2.5,0,5,h);
-    for(const x of [-1.25,1.25])c.fillRect(at(x)-2,0,4,h*4/9);
-  });
-  asphaltMap.wrapS=asphaltMap.wrapT=T.RepeatWrapping;asphaltMap.anisotropy=8;
-  const asphalt=paint(0xffffff,{map:asphaltMap,roughness:.9});
-  function road(parent,lo,hi,lane){
-    const lift=abs(lane)*.012;
-    const pos=(s,[x,y])=>{
-      const a=yaw(s,lane);
-      return [xAt(s,lane)+x*cos(a),y+lift+yAt(s),-s-x*sin(a),(x+4)/8,s/9];
-    };
-    strip(parent,asphalt,lo,hi,1,[[-4,-.01],[4,-.01]],pos);
-    for(const side of [-1,1])strip(parent,ballast,lo,hi,1,side<0?[[-4.7,-.42],[-4,-.03]]:[[4,-.03],[4.7,-.42]],pos);
+    return {lay,asphalt};
   }
+  const road=driving?buildRoad():null;
   const entrance=length*2+3400,exit=entrance+800;
   const inTunnel=s=>s>=entrance && s<=exit;
   const tunnel=group(scene);
@@ -619,7 +664,7 @@ function alpineWorld(host, names, length, route='valley', flying=false, driving=
     const sandy=sea&&max(coastAt(lo),coastAt(hi))>0;
     strip(chunk,sandy?sand:ground,lo,hi,2,[-340,-240,-190,-140,-100,-75,-58,-44,-34,-27,-21,-16,-12,-9,-7,-5,-3,0,3,5,7,9,12,16,21,27,34,44,58,75,100,140,190,240,340],
       (s,x)=>[xAt(s)+x,height(s,x),-s,x/5,s/5]);
-    if(driving)road(chunk,lo,hi,0);else rails(chunk,lo,hi,0);
+    if(driving)road.lay(chunk,lo,hi);else rails(chunk,lo,hi,0);
     const trees=[];
     for(let i=0;i<167;i++){
       const s=lo+rand()*sectionSize,x=(i%2?1:-1)*(6+pow(rand(),1.55)*144);
@@ -651,7 +696,7 @@ function alpineWorld(host, names, length, route='valley', flying=false, driving=
     for(let i=0;i<590;i++){
       const s=lo+rand()*sectionSize,side=i%2?1:-1;
       if(bridge(s)>.01 || inTunnel(s) || side<0&&names.some((_,j)=>abs(s-j*length+24)<33))continue;
-      const d=side*(2.19+spread(s)*1.6+pow(rand(),2.1)*8);
+      const d=side*((driving?5.06:2.19)+spread(s)*1.6+pow(rand(),2.1)*8);
       const z=-s-d*sin(yaw(s)),x=xAt(s)+d*cos(yaw(s)),y=height(-z,x-xAt(-z));
       if(y<yAt(s)-1.6 || sea&&(tubeAt(s)||y<seaLevel+.3))continue;
       const h=.194+rand()*.35,b=.69+rand()*.56;
@@ -664,15 +709,30 @@ function alpineWorld(host, names, length, route='valley', flying=false, driving=
     const wires=new T.Group();
     if(driving)for(let s=lo+20;s<hi;s+=27){
       const side=Math.floor(s/27)%2?1:-1;
-      if(names.some((_,i)=>s>i*length-62&&s<i*length+4)||inTunnel(s)||coastAt(s)>0&&height(s,side*8)<seaLevel+.5||tubeAt(s))continue;
-      const post=along(group(wires),s,side*5.4);
+      if(s<0||featureAt(s)>118||localAt(s)<8||inTunnel(s)||coastAt(s)>0&&height(s,side*8)<seaLevel+.5||tubeAt(s))continue;
+      const post=along(group(wires),s,side*(bridge(s)>.1?4.72:5.42));
       post.rotation.y+=side>0?0:PI;
-      box(post,concrete,0,.1,0,.5,.5,.5);
+      box(post,concrete,0,-.22,0,.43,.97,.43);
       box(post,iron,0,3.6,0,.16,7.2,.16);
       box(post,iron,-1.1,7.1,0,2.3,.12,.14);
       box(post,warmWindows,-2.1,6.95,0,.7,.12,.32);
     }
     for(let s=lo+13;s<hi&&!driving;s+=27){
+      const inside=tubeAt(s);
+      for(const y of inside?[5.42]:[5.42,6.08]){
+        for(let j=0;j<3;j++){
+          const a=s+j*9,b=a+9;
+          beam(wires,dark,[xAt(a),y+yAt(a),-a],[xAt(b),y+yAt(b),-b],.028);
+        }
+      }
+      if(inside){
+        // The tunnel carries the contact wire from the roof instead of poles.
+        const mount=along(group(wires),s,0,0,0,true);
+        box(mount,iron,0,7.24,0,.084,2.12,.084);
+        box(mount,rubber,0,6.02,0,.144,.48,.144);
+        box(mount,steel,0,5.63,0,.051,.36,.051);
+        continue;
+      }
       // Keep poles clear of the view from the station platform.
       const offset=names.findIndex((_,i)=>Math.abs(s-length*i-4)<9);
       const wide=featureAt(s)>143 && featureAt(s)<246;
@@ -692,17 +752,12 @@ function alpineWorld(host, names, length, route='valley', flying=false, driving=
       box(pole,iron,1.63,6.05,0,4,.09,.12);
       beam(pole,iron,[3.45,5,0],[1.6,6.05,0],.085);
       for(let k=0;k<4;k++)box(pole,rubber,.15,5.92-k*.1,0,.21,.06,.21);
-      for(const y of [5.42,6.08]){
-        for(let j=0;j<3;j++){
-          const a=s+j*9,b=a+9;
-          beam(wires,dark,[xAt(a),y+yAt(a),-a],[xAt(b),y+yAt(b),-b],.028);
-        }
-      }
     }
-    if(hi>bridgeLo-12 && lo<bridgeHi+10){
+    if(!sea && hi>bridgeLo-12 && lo<bridgeHi+10){
       for(let s=lo;s<hi;s+=2){
+        if(s<bridgeLo-12||s>bridgeHi+10)continue;
         const deck=along(group(chunk),s,0,0,0,true);
-        const half=3+spread(s)*1.45;
+        const half=(driving?4.85:3)+spread(s)*1.45;
         box(deck,concrete,0,-.78,0,half*2+.25,.94,2.6);
         if(!(s%18)){
           // Mountain piers reach the bottom of the gorge.
@@ -731,7 +786,7 @@ function alpineWorld(host, names, length, route='valley', flying=false, driving=
         village.rotation.y=rand()*PI;house(village,0,0,0,1+rand()*.9);
       }
     }
-    if(sandy)seabed(chunk,lo,hi,rand);
+    if(sandy)ocean.seabed(chunk,lo,hi,rand);
     batch(chunk);batch(wires);chunk.add(wires);
     return {chunk,tufts,shade,wires};
   }
@@ -757,14 +812,13 @@ function alpineWorld(host, names, length, route='valley', flying=false, driving=
       tufts.visible=distance<124&&!snowing;
       shade.visible=distance<158;
       wires.visible=!fork;
-      chunk.visible=distance<(ocean?.under>.5?170:480);
+      chunk.visible=distance<(ocean?.under>.5?113:480);
     }
   }
   const stations=[],signals=[],buildings=[],junctions=[];
   function junction(i){
     const g=group(scene),start=i*length+lead;
-    for(const lane of [-1,1]){
-      if(driving){road(g,start+153,start+241,lane);continue}
+    if(!driving)for(const lane of [-1,1]){
       rails(g,start+153,start+241,lane);
       for(let u=153;u<241;u+=4){
         const a=start+u,b=a+4;
@@ -830,7 +884,7 @@ function alpineWorld(host, names, length, route='valley', flying=false, driving=
   })});
   const seatWood=paint(0x9b552b);
   names.forEach((name,i)=>{
-    const g=group(scene,0,yAt(length*i),-length*i);
+    const g=group(scene,driving?-3.06:0,yAt(length*i)-(driving?.55:0),-length*i);
     for(let k=-7;k<56;k+=2)box(g,concrete,-5.3,.18,k,6.9,1.04,2);
     const edge=box(g,paving,-5.3,.724,24,6.96,.098,64);
     edge.geometry=cube.clone();
@@ -887,15 +941,29 @@ function alpineWorld(host, names, length, route='valley', flying=false, driving=
     if(i===names.length-1)return;
     junction(i);
     const signal=along(group(scene),length*i+lead+134);
-    for(const x of [-3,3]){
+    const span=driving?5.04:3;
+    if(driving){
+      const stop=along(group(scene),length*i+lead+121);
+      box(stop,chalk,0,.012,0,8.74,.012,.39);
+    }
+    for(const x of [-span,span]){
       box(signal,iron,x,3.4,0,.23,7.4,.23);
       box(signal,concrete,x,.1,0,.65,.95,.65);
       for(let y=1;y<3;y+=.6)box(signal,cream,x,y,0,.25,.3,.25);
     }
-    box(signal,iron,0,6.44,0,6.15,.3,.3);
-    box(signal,navy,-2.65,3.95,.2,2.2,3.35,.35,.13);
+    box(signal,iron,0,6.44,0,span*2+.15,.3,.3);
+    if(driving){
+      box(signal,iron,-2.65,5.86,.12,.12,1,.15);
+      box(signal,rubber,-.8,4.81,.16,.94,2.81,.54,.11);
+      box(signal,iron,-.8,6.28,.12,.16,.4,.15);
+      for(const y of [3.94,4.81,5.68]){
+        oval(signal,dark,-.8,y,.45,.345,.345,.07);
+        box(signal,rubber,-.8,y+.34,.53,.77,.066,.4);
+      }
+      box(signal,navy,-2.65,4.44,.2,2.14,2.14,.35,.075);
+    }else box(signal,navy,-2.65,3.95,.2,2.2,3.35,.35,.13);
     const sign=mesh(signal,new T.PlaneGeometry(2,2),numberSigns[0],-2.65,4.44,.4);
-    const lamp=oval(signal,flat(0xff3322),-2.65,2.91,.4,.39,.39,.12);
+    const lamp=driving?oval(signal,flat(0xff3322),-.8,5.68,.52,.32,.32,.06):oval(signal,flat(0xff3322),-2.65,2.91,.4,.39,.39,.12);
     signals.push({signal,sign,lamp});
     batch(signal);
   });
@@ -1106,12 +1174,11 @@ function alpineWorld(host, names, length, route='valley', flying=false, driving=
   }
 
   // Sea route: the reef, the glass tube and the sea life live in sea.js.
-  const ocean=sea?createSea({T,scene,camera,draw,paint,flat,mesh,group,box,along,strip,onTrack,xAt,yaw,height,coastAt,localAt,
+  const ocean=sea?createSea({T,scene,camera,draw,paint,flat,mesh,group,box,along,strip,onTrack,xAt,yAt,yaw,height,coastAt,localAt,
     length,names,diveLo,diveHi,seaLevel,sky,sun,sky_light,stars,water,surfaces,concrete,steel,
     weather:()=>({mood,night,times,fogBase,backgroundBase,densityBase,starsBase})}):null;
   const sand=ocean?.sand;
-  const seabed=(chunk,lo,hi,rand)=>ocean.seabed(chunk,lo,hi,rand);
-  const underwater=time=>ocean.update(time);
+  if(ocean)ocean.seaMaterial(driving?road.asphalt:ballast);
 
   // The cab is mounted to the camera so the controls remain in reach on narrow screens.
   scene.add(camera);
@@ -1119,12 +1186,7 @@ function alpineWorld(host, names, length, route='valley', flying=false, driving=
   box(wiper,rubber,0,0,0,.015,.29,.018);
   box(wiper,dark,.14,.13,0,.53,.016,.018);
   wiper.rotation.z=-.21;
-  // A steering wheel for the car's driver view.
-  const wheel=group(camera);wheel.position.set(0,-.36,-.8);wheel.rotation.x=-.45;
-  mesh(wheel,new T.TorusGeometry(.2,.022,10,40),dark,0,0,0,false);
-  for(const a of [0,2.1,4.2])box(wheel,dark,.1*sin(a),.1*cos(a),0,.025,.2,.02).rotation.z=-a;
-  mesh(wheel,new T.CylinderGeometry(.05,.05,.04,16),iron,0,0,0,false).rotation.x=PI/2;
-  wheel.visible=false;
+  const wheel=driving?buildDashboard(kit,camera):null;
   function setLesson({leg,n,target,signal,options}){
     junctions[leg].forEach(({board,lamp},index)=>{
       board.material=trackSign(options[index],index);
@@ -1176,35 +1238,38 @@ function alpineWorld(host, names, length, route='valley', flying=false, driving=
     const lane=state.lane??0;
     const cabView=view===0&&!atStation&&!counting&&!fork&&!depot&&!herding&&!state.walking;
     const sideView=view===2&&!counting&&!atStation&&!herding&&!state.walking;
-    placeCars(s,lane);
+    if(!driving)placeCars(s,lane);
     cars.forEach((car,k)=>{
       car.visible=!driving && k<=(state.coaches??3) && !((cabView||state.walking)&&k===0 || sideView&&k===1);
     });
     let carSpec=null;
     if(driving){
-      carSpec=animateCar(state.car||0,s,time,speed,state.lights,T.MathUtils.clamp((yaw(s+6,lane)-yaw(s-2,lane))*2.5,-.35,.35));
+      carSpec=animateCar(state.car||0,s,time,speed,state.lights,curvature(s,lane),state.acceleration||0,state.reduced);
       placeAuto(s,lane,carSpec.length);
       auto.visible=!cabView&&!sideView;
     }else{auto.visible=false;animateEngine(state.train||0,s,time,speed,state.lights)}
     for(const axle of axles)axle.rotation.x=-s/.437;
     signals[leg].lamp.material.color.set(state.cleared?0x48ff72:0xff3926);
+    if(driving)signals[leg].lamp.position.y=state.cleared?3.94:5.68;
     if(state.lane!=null)junctions[leg][lane+1].lamp.material.color.set(0x45ff78);
     const boarding=phase==='boarding';
     const doorTime=1.85+n*.32;
     for(const {door,z,dir} of doors)door.position.z=z+dir*.65*(boarding?smooth(elapsed,0,.42)*(1-smooth(elapsed,doorTime-.45,doorTime)):0);
-    const {compact,rows}=placeRiders(state,time,0,.79+yAt((leg+1)*length),-(leg+1)*length+15.49);
+    const curb=driving?-3.06:0;
+    const {compact,rows}=placeRiders(state,time,curb,(driving?.24:.79)+yAt((leg+1)*length),-(leg+1)*length+15.49);
     const zoom=max(1,1.32/camera.aspect);
     const motion=state.reduced?0:min(speed/21,1);
     const bob=motion*(sin(s*.53)*.009+sin(time*4.8)*.012);
     buildings.forEach((o,i)=>o.visible=!(counting&&i===leg+1));
     if(depot&&driving){
-      const z=max(1,1.23/camera.aspect),k=.42+carSpec.length*.05;
-      from.set(9.25*z*k,(1.37+z*.86)*k,-s-8.05*z*k);
-      look.set(0,(-.9-(z-1)*1.8)*k,-s+carSpec.length*.5);
-      if(camera.aspect<.92){
-        from.set(9.8*z*k,(2+z*.74)*k,-s-7.7*z*k);
-        look.set(0,2.27*k,-s+carSpec.length*.55);
-      }
+      // Frame the whole vehicle between title and controls, including roof equipment.
+      const {length:L,height:h}=carSpec;
+      const gap=document.getElementById('selection').getBoundingClientRect().top-
+        document.querySelector('#depot h2').getBoundingClientRect().bottom;
+      const distance=max((h+.14*L)*innerHeight/max(80,gap)*1.4,
+        (L*.86+1.8)*1.24/camera.aspect,L*.93+2.45);
+      from.set(.755*distance,h*.5+.147*distance,-s+L*.5-.656*distance);
+      look.set(0,h*.48,-s+L*.5);
     }else if(depot){
       const z=max(1,1.23/camera.aspect);
       from.set(9.25*z,1.37+z*.86,-s-8.05*z);
@@ -1231,14 +1296,16 @@ function alpineWorld(host, names, length, route='valley', flying=false, driving=
         from.set(-3.7-dist,2.65,-s+15.49);
         look.set(-3.7,1.12,-s+15.49);
       }
+      from.x+=curb;look.x+=curb;
+      if(driving){from.y-=.55;look.y-=.55}
     }else if(atStation){
       from.set(4.4*zoom,2.05+zoom*.55,-s-8.05*zoom);
-      look.set(camera.aspect<1.15?-2.18:-1.38,1.28,-s+2.6);
+      look.set((camera.aspect<1.15?-2.18:-1.38)+curb*.65,driving?1.06:1.28,-s+2.6);
     }else if(sideView&&driving){
       const a=auto.rotation.y;
       from.copy(auto.position);
       from.set(from.x+.35*cos(a),carSpec.eye+bob,from.z-.35*sin(a));
-      look.set(from.x+12*cos(a)-sin(a)*7,carSpec.eye-.3,from.z-12*sin(a)-cos(a)*7);
+      look.set(from.x+12*cos(a)-sin(a)*7,carSpec.eye+(tubeAt(s)?1.96:-.3),from.z-12*sin(a)-cos(a)*7);
     }else if(sideView){
       const a=cars[1].rotation.y;
       from.copy(cars[1].position);
@@ -1246,27 +1313,39 @@ function alpineWorld(host, names, length, route='valley', flying=false, driving=
       look.set(from.x+12*cos(a)-sin(a)*9,2.12,from.z-12*sin(a)-cos(a)*9);
     }else if(cabView&&driving){
       from.set(xAt(s+.3,lane),carSpec.eye+bob,-s-.3);
-      look.set(xAt(s+15,lane),carSpec.eye*.75,-s-15);
+      const signalFocus=phase==='signal'||phase==='green';
+      look.set(xAt(s+15,lane)-(signalFocus?1.66:0),signalFocus?2.5:carSpec.eye*.75,-s-15);
     }else if(cabView){
       from.set(xAt(s,lane),3.09+bob,-s);
       const focus=state.cleared && phase!=='green'?0:smooth(s-leg*length-lead,100,120)*(1-smooth(s-leg*length-lead,121,134));
       look.set(xAt(s+15,lane)-focus*1.4,2.28,-s-15);
     }else{
-      const a=yaw(s,lane), wide=min(zoom,1.35)*(driving?.45+carSpec.length*.04:1);
+      const a=yaw(s,lane),wide=min(zoom,1.35);
       const inset=max(smooth(s,entrance-38,entrance-15)*(1-smooth(s,exit+7,exit+26)),
         sea&&s>0&&s<end?smooth(localAt(s),diveLo-45,diveLo-14)*(1-smooth(localAt(s),diveHi+14,diveHi+45)):0);
-      const ahead=s+8*wide, offset=(driving?5.8*wide:5.8)-3.34*inset*(driving?wide:1);
-      from.set(xAt(ahead,lane)+cos(a)*offset,(driving?2.79*wide+wide:2.79+wide)-inset*(driving?wide:1)+bob,-ahead-sin(a)*offset);
-      look.set(xAt(s-4*(driving?wide:1),lane),driving?1.94*wide:1.94,-s+4*(driving?wide:1));
+      if(driving){
+        const size=carSpec.length*.5+1.18;
+        const offset=min(4.15,size*1.04)-inset*.54;
+        const ahead=s+size*(.98+.64*(zoom-1));
+        from.set(xAt(ahead,lane)+cos(a)*offset,.96+carSpec.eye*.89+bob,-ahead-sin(a)*offset);
+        look.set(auto.position.x,carSpec.height*(innerHeight<480?.46:.62),auto.position.z);
+      }else{
+        const ahead=s+8*wide,offset=5.8-3.34*inset;
+        from.set(xAt(ahead,lane)+cos(a)*offset,2.79+wide-inset+bob,-ahead-sin(a)*offset);
+        look.set(xAt(s-4*wide,lane),1.94,-s+4*wide);
+      }
     }
     // Every view above is measured from the rails, so lift it to the track height at that point.
     from.y+=yAt(-from.z);look.y+=yAt(-look.z);
-    cab.visible=cabView&&!driving;wheel.visible=cabView&&driving;
-    if(driving)wheel.rotation.z=-T.MathUtils.clamp((yaw(s+12,lane)-yaw(s,lane))*6,-.9,.9);
+    cab.visible=cabView&&!driving;
+    if(wheel){
+      wheel.visible=cabView;
+      wheel.rotation.z=T.MathUtils.clamp(curvature(s,lane)*carSpec.wheelbase*13,-2,2);
+    }
     wiper.position.x=-camera.aspect*.24; wiper.position.y=-.47;
     wiper.scale.x=min(1,camera.aspect*.66);
     camera.fov=state.walking?79:depot?48:fork||herding?48:atStation?51:counting?58:sideView?69:65;
-    if(depot && camera.aspect<.92){
+    if(depot && (driving||camera.aspect<.92)){
       const selection=document.getElementById('selection').getBoundingClientRect();
       const header=document.querySelector('#depot h2').getBoundingClientRect();
       const mid=(header.bottom+selection.top)*.5;
@@ -1299,12 +1378,13 @@ function alpineWorld(host, names, length, route='valley', flying=false, driving=
     headlights.intensity=state.lights?38+170*night+342*darkness:0;
     sun.position.set(center+42,mood.elev+yAt(s),-s-36);sun.target.position.set(center,yAt(s),-s);
     if(!sea)water.visible=mountain ? s>bridgeLo-92&&s<bridgeHi+64 : s>length-105&&s<2*length+110;
-    else underwater(time);
+    else {ocean.update(time);flakes.visible=snowing&&!tubeAt(s)}
     water.material.uniforms.time.value=time*.22;
     renderer.render(scene,camera);
   }
   function advance(s,metres,lane){
-    return s+metres*cos(yaw(s+metres*.5,lane??0));
+    const mid=s+metres*.5;
+    return s+metres*cos(yaw(mid,lane??0))*(driving?cos(pitch(mid)):1);
   }
   const tunnelAt=entrance;
   // Release the GPU context when the other route is built.
@@ -1312,6 +1392,6 @@ function alpineWorld(host, names, length, route='valley', flying=false, driving=
     removeEventListener('resize',resize);
     renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();
   }
-  return {route,driving,dispose,lead,diveAt:sea?diveLo:null,grade:s=>yAt(s+1)-yAt(s),render,setLesson,hitPassenger,hitTrack,hitAnimal,inTunnel,advance,setWeather,tunnelAt,animalAt,
+  return {route,driving,dispose,lead,curvature,inTube:tubeAt,diveAt:sea?diveLo:null,grade:s=>yAt(s+1)-yAt(s),render,setLesson,hitPassenger,hitTrack,hitAnimal,inTunnel,advance,setWeather,tunnelAt,animalAt,
     hitControl:interior.hit};
 }

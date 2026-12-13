@@ -389,4 +389,14 @@ body.playing #settings{display:none}
 
 /* Car rides: no coaches, cab walk or bell. */
 .driving #coaches,.driving #walk,.driving #bell{display:none}
-.driving #fleet{grid-template-columns:repeat(5,1fr);max-width:860px}
+.driving #frame.window{border-color:#17242d;box-shadow:0 0 0 10vw #17242d,inset 0 0 0 5px #0d151c,inset 0 0 45px #07162377}
+.driving #fleet{grid-template-columns:repeat(3,minmax(0,1fr));max-width:620px}
+.driving #fleet button{padding:.38em .16em}
+@media(max-width:670px) and (orientation:portrait){
+ .driving #fleet button{font-size:clamp(11px,3.3vw,15px);min-height:38px;gap:.25em}
+ .driving #fleet svg{width:1.34em;height:1.34em}
+}
+@media(max-height:600px) and (orientation:landscape){
+ .driving #fleet{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .driving #fleet button{padding:2px 0}
+}
