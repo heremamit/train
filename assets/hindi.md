@@ -18,7 +18,7 @@
 
 ## Synthesized clips
 
-No free recording of त्र or श्र was found, so those two letters and the ten instructions were made with a Hindi text-to-speech voice:
+No free recording of त्र or श्र was found, so those two letters and the instructions were made with Hindi text-to-speech. The stop and road clips for the car ride use the macOS Lekha voice:
 
 | Clip | Text |
 | --- | --- |
@@ -32,6 +32,8 @@ No free recording of त्र or श्र was found, so those two letters and 
 | correct | बिल्कुल सही। |
 | retry | फिर से कोशिश करो। |
 | ticket | तुम्हें टिकट मिला। |
+| stop | स्टॉप पर यह अक्षर ढूँढो। |
+| road | इस अक्षर वाली सड़क चुनो। |
 
 ## License
 

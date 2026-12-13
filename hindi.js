@@ -22,13 +22,15 @@ const hindiPrompts={
   sky:[52585,2358,'आसमान में कौन सा अक्षर है?'],
   correct:[54943,1402,'बिल्कुल सही।'],
   retry:[56345,1802,'फिर से कोशिश करो।'],
-  ticket:[58147,1682,'तुम्हें टिकट मिला।']
+  ticket:[58147,1682,'तुम्हें टिकट मिला।'],
+  stop:[59829,2107,'स्टॉप पर यह अक्षर ढूँढो।'],
+  road:[61936,1987,'इस अक्षर वाली सड़क चुनो।']
 };
 
 function createHindiVoice(ctx,output){
   // Decode once for both the questions and the repeat button. Local files
   // use the same audio embedded by tools/offline.mjs.
-  const ready=ctx?fetch(window.railHindi||'assets/hindi.mp3?v=16')
+  const ready=ctx?fetch(window.railHindi||'assets/hindi.mp3?v=17')
     .then(r=>{if(!r.ok)throw Error('Audio unavailable');return r.arrayBuffer()})
     .then(bytes=>ctx.decodeAudioData(bytes)).catch(()=>null):Promise.resolve(null);
   let request=0;

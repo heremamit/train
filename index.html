@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0c2235">
 <title>Number Express • Alpine Railway</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 <script>
   // Chrome blocks local image files as WebGL textures when opened directly from Finder.
   if(location.protocol==='file:'){
@@ -19,12 +19,13 @@
 <script defer src="assets/three-kit.js"></script>
 <script defer src="scenery.js?v=11"></script>
 <script defer src="trains.js?v=13"></script>
+<script defer src="cars.js?v=1"></script>
 <script defer src="cab.js?v=11"></script>
 <script defer src="flight.js?v=12"></script>
 <script defer src="sea.js?v=1"></script>
-<script defer src="world.js?v=16"></script>
-<script defer src="hindi.js?v=16"></script>
-<script defer src="game.js?v=17"></script>
+<script defer src="world.js?v=17"></script>
+<script defer src="hindi.js?v=17"></script>
+<script defer src="game.js?v=18"></script>
 </head>
 <body>
 <svg aria-hidden="true" style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg">
@@ -62,6 +63,16 @@
 <symbol id="tr-rack" viewBox="0 0 24 24"><rect style="fill:var(--paint)" x="2" y="5" width="19" height="11" rx="2"/><path d="M5 8.5h3m2.5 0h3m2.5 0h2"/><circle cx="6" cy="19" r="1.6"/><circle cx="16" cy="19" r="2.2"/><path d="M16 15.3v1m0 5.4v1m-3.7-3.7h1m5.4 0h1"/></symbol>
 <symbol id="tr-toy" viewBox="0 0 24 24"><path style="fill:var(--paint)" d="M3 8h6v4h10v6H3z"/><path style="fill:var(--paint)" d="M13 12V8l-1-2h4l-1 2v4"/><path d="M5 10.5h2"/><circle cx="18.5" cy="3" r="1.4"/><circle cx="6" cy="19.5" r="2"/><circle cx="11" cy="19.5" r="2"/><circle cx="16" cy="19.5" r="2"/></symbol>
 <symbol id="tr-double" viewBox="0 0 24 24"><rect style="fill:var(--paint)" x="2" y="4" width="20" height="14" rx="2"/><path d="M5 8h3m2.5 0h3m2.5 0h3M5 12.5h3m2.5 0h3m2.5 0h3"/><circle cx="6" cy="20" r="1.6"/><circle cx="18" cy="20" r="1.6"/></symbol>
+<symbol id="car" viewBox="0 0 32 32"><path d="M4 21v-5l3-1 4-6h10l4 6 3 1v5z"/><path d="M11 15l2-4h6l2 4zM4 18h3m18 0h3"/><circle cx="9.5" cy="22.5" r="2.8"/><circle cx="22.5" cy="22.5" r="2.8"/></symbol>
+<symbol id="car-hatch" viewBox="0 0 24 24"><path style="fill:var(--paint)" d="M2 17v-4l3-1 3-5h9l3 5h2v5z"/><path d="M9 11.5l1.5-3h5.5v3z"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+<symbol id="car-sport" viewBox="0 0 24 24"><path style="fill:var(--paint)" d="M1 17v-3l6-2 3-3h6l4 3 3 1v4z"/><path d="M10 12l1.5-2h4l2 2zM20 11.5l2-2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+<symbol id="car-taxi" viewBox="0 0 24 24"><path style="fill:var(--paint)" d="M2 17v-4l3-1 3-4h8l3 4 3 1v4z"/><path d="M10 5h4v3h-4zM9 12l1.5-2.5h3L15 12"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+<symbol id="car-police" viewBox="0 0 24 24"><path style="fill:var(--paint)" d="M2 17v-4l3-1 3-4h8l3 4 3 1v4z"/><path d="M9 6h2.5m1 0H15M2 14.5h20M9 12l1.5-2.5h3L15 12"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+<symbol id="car-jeep" viewBox="0 0 24 24"><path style="fill:var(--paint)" d="M3 16V7h12l3 5h3v4z"/><path d="M6 10h3.5m2 0H15M1 11v4"/><circle cx="7" cy="17.5" r="2.5"/><circle cx="17" cy="17.5" r="2.5"/></symbol>
+<symbol id="car-bus" viewBox="0 0 24 24"><rect style="fill:var(--paint)" x="1" y="6" width="22" height="11" rx="2"/><path d="M4 9.5h3m2 0h3m2 0h3m2 0h1M1 13.5h22"/><circle cx="6" cy="18.5" r="1.8"/><circle cx="18" cy="18.5" r="1.8"/></symbol>
+<symbol id="car-fire" viewBox="0 0 24 24"><path style="fill:var(--paint)" d="M1 17V9h13v8zm13 0V7h5l3 5v5z"/><path d="M2 6h11M3 6l1-2m3 2 1-2m3 2 1-2M16 10h3"/><circle cx="6" cy="18.5" r="1.8"/><circle cx="18" cy="18.5" r="1.8"/></symbol>
+<symbol id="car-van" viewBox="0 0 24 24"><path style="fill:var(--paint)" d="M2 17V8h14l3 4h3v5z"/><path d="M8 7l1.5-4L11 7M9.5 3a1.5 1.5 0 0 1 0 0M5 11h5"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+<symbol id="car-racer" viewBox="0 0 24 24"><path style="fill:var(--paint)" d="M2 15h20l-4-3h-5l-1.5-2h-3L7 12H3z"/><path d="M1 11h4v5M21 12v4"/><circle cx="6" cy="17" r="2.4"/><circle cx="18" cy="17" r="2.4"/></symbol>
 <symbol id="bellIcon" viewBox="0 0 24 24"><path d="M5 10a7 7 0 0 1 14 0l2 7H3zM10 21q2 2 4 0M12 1v2"/></symbol>
 </defs></svg>
 <main id="home">
@@ -69,6 +80,7 @@
   <div id="transport" class="glass" role="group" aria-label="Choose your ride">
     <button data-ride="train" aria-pressed="true"><svg><use href="#train"/></svg>Train</button>
     <button data-ride="flight" aria-pressed="false"><svg><use href="#aircraft"/></svg>Flight</button>
+    <button data-ride="car" aria-pressed="false"><svg><use href="#car"/></svg>Car</button>
   </div>
   <section class="hero">
     <h1><span id="subjectTitle">Number</span><br><em>Express</em></h1>

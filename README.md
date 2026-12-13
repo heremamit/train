@@ -4,7 +4,7 @@
 
 ## Choose what to learn
 
-Pick **Numbers**, **English** or **हिन्दी** on the home screen. You can practice any subject by train or plane. Each subject has its own practice selection and ticket collection, shared between both ways to travel.
+Pick **Numbers**, **English** or **हिन्दी** on the home screen. You can practice any subject by train, plane or car. Each subject has its own practice selection and ticket collection, shared between all three ways to travel.
 
 - **Numbers** covers 1–9 and ends each leg with passenger counting.
 - **English** covers A–Z. Match the letter on the platform, signal and track signs. At the station, tap the passenger carrying the requested letter or pick the matching button.
@@ -18,6 +18,12 @@ In **Settings**, choose a group of three or leave **Auto** selected to practice 
 2. Match the gate sign to depart. Hold **Thrust** to speed up or **Slow** to slow down. Release both to cruise. Each flight covers 9 km, for a total of 27 km across three legs. Takeoff, turns and landing are automatic. Tap the camera to cycle through outside, wing and cockpit views.
 3. Match the sky sign halfway through your flight. On approach, tap the requested runway sign or its button. The plane banks toward your runway and lands there. In **Settings**, you can also choose runways by colour or turn on free choice.
 4. Count the passengers or find the passenger with the requested letter. You can retry any missed question. Collect a ticket at each stop and finish all three flights to complete the route.
+
+## Your first car drive
+
+1. Choose **Car**, pick a subject and tap **Start drive**. Pick from 9 vehicles: a family car, sports car, taxi, police car, jeep, school bus, fire engine, ice-cream van and race car. Top speeds range from 180 km/h for the ice-cream van to 420 km/h for the race car. Choose the Valley, Mountain or Sea route and tap **Drive this car**.
+2. The road follows the railway's route on a three-lane road with street lamps. Match the sign at the stop, hold **Go** to speed up and **Brake** to slow down. The car stops by itself at traffic lights, forks and stops.
+3. Match the traffic light, choose the requested road at the fork, beep the horn if an animal is on the road, and count or find passengers at each stop. On the Sea route the road dives through the glass tunnel under the water.
 
 ## Your first train ride
 
@@ -62,6 +68,7 @@ Tap **Walk** before leaving the platform or while driving. Drag to look around a
 - `sea.js` builds the coral reef, glass tube, sea life and underwater light for the Sea route.
 - `flight.js` builds the aircraft, cockpit, airfields and flight paths. [Flight menu artwork](assets/flight.webp) appears on the home screen.
 - `hindi.js` lists the Hindi letters and plays their clips from `assets/hindi.mp3`.
+- `cars.js` defines the road vehicles and builds their bodies from side outlines with cut-out wheel arches.
 - `trains.js` defines the fleet and builds the additional engines. `cab.js` builds the walkable cab and its controls.
 - `assets/express.png` is the original project artwork. [Scenery notes](assets/scenery.md) list the generated textures and prompts.
 - Run `node tools/offline.mjs` after changing any scenery texture or the Hindi audio to update the local-file fallback. A web server loads the original files directly.

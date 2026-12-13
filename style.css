@@ -386,3 +386,7 @@ body.playing #settings{display:none}
  .flying #fleet,.flying #options,.flying #driveTrain{grid-row:2;grid-column:auto}
  .flying #fleet button{padding:3px}
 }
+
+/* Car rides: no coaches, cab walk or bell. */
+.driving #coaches,.driving #walk,.driving #bell{display:none}
+.driving #fleet{grid-template-columns:repeat(5,1fr);max-width:860px}
