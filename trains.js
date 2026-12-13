@@ -4,7 +4,7 @@ const trains = [
   {name:'Alpine Express',type:'Electric',model:'electric',icon:'electric',color:0xd72024,trim:0xfff1d6,speed:76,tone:246,horn:'horn'},
   {name:'Pine Valley Flyer',type:'Steam',model:'steam',icon:'steam',color:0x136047,trim:0xffbd47,speed:54,tone:493,horn:'whistle',plate:'02'},
   {name:'Glacier Arrow',type:'Bullet',model:'bullet',icon:'bullet',color:0xe4eef6,trim:0x176add,speed:100,tone:370,horn:'horn'},
-  {name:'Canyon Chief',type:'Diesel',model:'diesel',icon:'diesel',color:0xf48619,trim:0x182d44,speed:68,tone:174,horn:'horn'},
+  {name:'Canyon Chief',type:'Diesel',model:'diesel',icon:'diesel',color:0x1f7a3a,trim:0xffc93c,speed:68,tone:174,horn:'horn'},
   {name:'Midnight Metro',type:'Metro',model:'metro',icon:'metro',color:0x1455a6,trim:0x83eaff,speed:86,tone:311,horn:'horn'},
   {name:'Golden Belle',type:'Tram',model:'tram',icon:'tram',color:0xffba24,trim:0x832d18,speed:48,tone:659,horn:'bell'},
   {name:'Snow Bear',type:'Snowplow',model:'plough',icon:'plough',color:0xffc61a,trim:0x1d232a,speed:50,tone:196,horn:'horn'},
