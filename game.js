@@ -14,7 +14,7 @@
   const persist=()=>{try{localStorage.setItem(key,JSON.stringify(settings))}catch{}};
   const state={phase:'home',view:0,leg:0,n:1,s:0,speed:0,elapsed:0,power:2,
     reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,marked:new Set()};
-  let world,frame=0,last=0,route=[],messageTime=0,clock=0,chosenView=0;
+  let world,frame=0,last=0,route=[],messageTime=0,clock=0,chosenView=1;
   const trackOrder=[0,1,2];
   const walkingKeys=new Set();
   const inDepot=()=>state.phase==='depot';
@@ -296,7 +296,7 @@
   $('#following').onclick=()=>selectTrain(state.train+1);
   $('#back').onclick=home;
   $('#driveTrain').onclick=()=>{
-    settings.train=state.train;persist();chosenView=0;
+    settings.train=state.train;persist();chosenView=1;
     // Visit each branch exactly once per guided ride, in a new order each time.
     for(let i=2;i>0;i--){
       const j=Math.floor(Math.random()*(i+1));

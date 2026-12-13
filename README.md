@@ -28,7 +28,7 @@ Tap **Walk** before leaving the platform or while driving. Drag to look around a
 | E | Enter or leave the engine interior |
 | W, A, S, D in walk mode | Move forward, left, backward or right |
 | Arrow keys in walk mode | Look around |
-| C | Cycle through the driver's view, exterior and passenger window |
+| C | Cycle through the outside view (the default), passenger window and driver's view |
 | H, B, L | Sound the horn, ring the bell or switch headlights |
 | N, M | Change the time of day or turn snow on and off |
 | P or Escape | Pause. Escape leaves walk mode first. |
