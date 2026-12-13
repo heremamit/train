@@ -90,7 +90,7 @@
   if(!document.fullscreenEnabled)$('#full').hidden=true;
   $('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
 
-  // Dialogs pause the simulation, including the timers for hints and boarding.
+  // Dialogs pause the simulation, including boarding.
   function dialog(title,html,locked=false){
     $('#heading').textContent=title;$('#content').innerHTML=html;
     $('#dismiss').hidden=locked;panel.oncancel=e=>{if(locked)e.preventDefault()};
@@ -113,7 +113,7 @@
     dialog('Settings','<p>Numbers to practice</p><div id="ranges"></div>'+action('voice','')+
       action('done','Done',true)+'<a href="numbers.html">Classic number trains and planes ↗</a>');
     function show(){
-      $('#voice').textContent='Spoken hints '+(settings.speech?'on':'off');
+      $('#voice').textContent='Spoken prompts '+(settings.speech?'on':'off');
       $('#ranges').replaceChildren();
       ['Auto','1–3','4–6','7–9'].forEach((text,i)=>{
         const b=document.createElement('button');b.textContent=text;b.setAttribute('aria-pressed',settings.range===i);
@@ -217,7 +217,7 @@
   }
   $('#repeat').onclick=repeat;
   function ask(name){
-    state.view=0;phase(name);state.hint=false;state.misses=0;
+    state.view=0;phase(name);
     $('#digit').textContent=name==='platform'?state.n:'';
     $('#instruction').textContent={platform:'Find platform',signal:'Match the signal',count:'How many passengers?'}[name];
     const choices=$('#choices');choices.replaceChildren();
@@ -230,23 +230,17 @@
     repeat();
   }
   const answerNumber=()=>state.phase==='signal'?state.signal:state.n;
-  function hint(){
-    state.hint=true;
-    const buttons=[...$('#choices').children];
-    buttons.find(b=>+b.textContent===answerNumber()).classList.add('hint');
-    say('Look for number '+answerNumber()+'.');
-    if(state.phase!=='count')notice('Find '+answerNumber(),2.2);
-  }
   function answer(n){
     if(paused()||!question())return;
     const b=[...$('#choices').children].find(b=>+b.textContent===n);if(!b)return;
     if(n!==answerNumber()){
-      b.classList.add('wrong');note(330,.24,.09);
-      if(++state.misses>=2)hint();
-      else{
-        notice('Try again',1.6);
-        say(state.phase==='count'?'Let’s count the passengers again.':'That is '+n+'. Try again.');
+      if(state.phase==='count'){
+        state.marked.clear();
+        $('#instruction').textContent='Tap people to count';
       }
+      note(330,.24,.09);
+      notice('Try again!',2);
+      say('Try again!');
       return;
     }
     chime();
@@ -272,7 +266,6 @@
     const count=state.marked.size;
     $('#instruction').textContent='How many passengers?';
     note(390+count*54,.22,.13);say(String(count));
-    state.elapsed=0;
   };
   function move(){
     state.view=chosenView;phase('move');power(2);
@@ -343,7 +336,6 @@
       state.pan*=spring;state.tilt*=spring;
     }
     if(messageTime>0 && (messageTime-=dt)<=0)notice('');
-    if(question()&&state.elapsed>12&&!state.hint)hint();
     if(state.phase==='move')travel(dt);
     else if(['green','depart'].includes(state.phase)&&state.elapsed>1.15)move();
     else if(state.phase==='boarding'&&state.elapsed>2.05+state.n*.32)award();

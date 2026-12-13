@@ -65,8 +65,7 @@ body.playing #settings{display:none}
 #digit{font-size:1.5em;color:var(--gold)}
 #choices{justify-content:center;gap:1.2em;margin-top:16px}
 #choices button{border-radius:22%;background:#fff;color:#132639;font-weight:1000;font-size:clamp(34px,min(5.2vw,7vh),70px);width:1.8em;height:1.65em;box-shadow:0 6px #a7bacd,0 10px 25px #03111e66}
-#choices button:hover,#choices .hint,#choices .correct{background:var(--gold);box-shadow:0 6px #c5780c,0 0 0 5px #fffd}
-#choices .wrong{opacity:.65}
+#choices .correct{background:var(--gold);box-shadow:0 6px #c5780c,0 0 0 5px #fffd}
 #switches{position:absolute;right:3.5vw;bottom:5vh;gap:14px;flex-direction:column}
 #switches .round{width:64px;height:64px;font-size:25px;background:#0c2239d9}
 #switches #toot{background:var(--gold);color:var(--night);border:none;box-shadow:0 4px #c5780c}
