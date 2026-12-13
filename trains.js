@@ -24,10 +24,20 @@ const pullFor=spec=>1.8+spec.speed/70;
 function buildEngines(kit,engine,original,coaches,trim){
   const {T,group,box,mesh,beam,oval,paint,flat,label,shell,glow,batch,iron,steel,dark,rubber,glass,cream,red,chalk}=kit;
   const PI=Math.PI;
-  const brass=paint(0xe5a83b,{metalness:.32,roughness:.36}),wood=paint(0x67301b);
+  const brass=kit.enamel(paint(0xf4b548,{metalness:.54,roughness:.25}),.29),wood=paint(0x67301b);
   const models=[original],animations=[null];
   const headlamp=flat(0xfff8df);
-  const smoke=new T.SphereGeometry(1,12,8);
+  const smoke=kit.draw(192,192,c=>{
+    // Overlapping translucent wisps with feathered edges.
+    for(let i=0;i<90;i++){
+      const a=i*2.39996,r=54*Math.sqrt(i/90);
+      const x=96+Math.cos(a)*r,y=96+Math.sin(a)*r;
+      const w=19+14*Math.sin(i*1.20);
+      const fade=c.createRadialGradient(x,y,0,x,y,w);
+      fade.addColorStop(0,'#ffffff8c');fade.addColorStop(1,'#ffffff00');
+      c.fillStyle=fade;c.fillRect(x-w,y-w,2*w,2*w);
+    }
+  });
   function cylinder(g,mat,x,y,z,r,h,axis='y',top=r){
     const m=mesh(g,new T.CylinderGeometry(top,r,h,32),mat,x,y,z);
     if(axis==='x')m.rotation.z=PI/2;
@@ -47,7 +57,8 @@ function buildEngines(kit,engine,original,coaches,trim){
   function particles(g,color,count,opacity){
     const list=[];
     for(let i=0;i<count;i++){
-      const puff=mesh(g,smoke,flat(color,{transparent:true,depthWrite:false}),0,0,0,false);
+      const puff=new T.Sprite(new T.SpriteMaterial({map:smoke,color,transparent:true,depthWrite:false,rotation:i*1.7}));
+      g.add(puff);
       puff.userData.opacity=opacity;list.push(puff);
     }
     return list;
@@ -60,7 +71,12 @@ function buildEngines(kit,engine,original,coaches,trim){
     return {m,light,color:new T.Color(color)};
   }
   function windowRow(g,y,h,count=10,from=-5.73,step=1.26,w=1.07){
-    for(const side of [-1,1])for(let j=0;j<count;j++)box(g,glass,side*1.56,y,from+step*j,.08,h,w,.04);
+    for(const side of [-1,1])for(let j=0;j<count;j++){
+      const z=from+step*j;
+      box(g,rubber,side*1.55,y,z,.075,h+.084,w+.084);
+      box(g,glass,side*1.56,y,z,.08,h,w,.04);
+      box(g,steel,side*1.601,y+h*.24,z,.023,.024,w);
+    }
   }
 
   const builders={
@@ -72,6 +88,11 @@ function buildEngines(kit,engine,original,coaches,trim){
       for(const z of [-6.56,-4.78,-2.7,-.6,1.6])cylinder(g,brass,0,2.22,z,1.114,.079,'z');
       cylinder(g,iron,0,2.22,-6.62,.88,.18,'z');
       cylinder(g,brass,0,2.22,-6.72,.41,.08,'z');
+      for(let k=0;k<16;k++){
+        const a=k*PI/8;
+        box(g,steel,.783*Math.cos(a),2.22+.783*Math.sin(a),-6.747,.075,.075,.085).rotation.z=a;
+      }
+      for(const y of [1.85,2.59])box(g,iron,.69,y,-6.761,.51,.083,.098);
       plate(g,spec.plate||'02',0,2.22,-6.78,.53,.32);
       cylinder(g,dark,0,3.65,-5.4,.35,1.24,'y',.47);
       cylinder(g,brass,0,4.25,-5.4,.51,.16);
@@ -84,6 +105,9 @@ function buildEngines(kit,engine,original,coaches,trim){
       box(g,dark,0,4.13,4.63,3.3,.32,4.86,.15);
       for(const side of [-1,1]){
         lamp(g,side*1.12,1.48,-6.58,.18);
+        for(const y of [1.69,1.88])box(g,brass,side*1.104,y,-1.55,.072,.061,7.98);
+        for(let k=0;k<8;k++)box(g,iron,side*1.12,1.82,-5.15+k*1.03,.085,.42,.064);
+        for(let k=0;k<4;k++)box(g,steel,side*1.47,.46+.195*k,5.2,.24,.033,.83);
         box(g,brass,side*1.15,2.22,-.98,.064,.064,7.55);
         box(g,wood,side*1.53,3.06,4.47,.11,1.44,2.38);
         for(const z of [3.9,5.04])box(g,glass,side*1.6,3.06,z,.05,1.2,1.01);
@@ -100,7 +124,7 @@ function buildEngines(kit,engine,original,coaches,trim){
         box(rod,steel,0,0,0,.084,.144,6.05);
         for(const z of [-2.82,-.95,.92,2.79])cylinder(rod,brass,side*.065,0,z,.105,.09,'x');
       }
-      const puffs=particles(g,0xf3f1e8,9,.62);
+      const puffs=particles(g,0xfff8ef,18,.51);
       return (s,time,speed)=>{
         for(const wheel of drivers)wheel.rotation.x=-s/.83;
         for(const rod of rods){
@@ -110,7 +134,7 @@ function buildEngines(kit,engine,original,coaches,trim){
         puffs.forEach((p,i)=>{
           const t=(time*.57+i/puffs.length)%1;
           p.position.set(Math.sin(i*14+t*2)*t*.67,4.34+3.9*t,-5.4+t*(1.3+Math.min(speed,15)*.64));
-          p.scale.setScalar(.2+.83*t);p.material.opacity=p.userData.opacity*(1-t);
+          p.scale.setScalar(.59+3.02*t);p.material.rotation=i*2+t;p.material.opacity=p.userData.opacity*(1-t);
         });
       };
     },
@@ -271,10 +295,11 @@ function buildEngines(kit,engine,original,coaches,trim){
       box(g,tram?body:dark,0,2.87,0,3.13,1.87,13.55,.27);
       box(g,tram?wood:steel,0,3.92,0,3.23,.36,13.69,.17);
       box(g,tram?cream:band,0,1.87,0,3.13,.15,13.49,.07);
+      windowRow(g,2.74,1.29);
       plate(g,tram?'06  VALLEY':'05  SUMMIT',0,3.55,-6.798,2.15,.35);
       for(const side of [-1,1]){
         box(g,glass,side*.685,2.73,-6.77,1.23,1.12,.088,.04);
-        for(let j=0;j<10;j++)box(g,glass,side*1.56,2.74,-5.73+1.26*j,.08,1.29,1.07,.04);
+
         box(g,tram?brass:band,side*1.56,1.21,0,.036,.079,12.95);
         if(!tram)lamp(g,side,1.48,-6.72,.165);
       }
@@ -295,9 +320,64 @@ function buildEngines(kit,engine,original,coaches,trim){
     }
   };
 
+  // Windscreen sweep arms and the front panel seams follow each cab's rake.
+  function fittings(g,model,band){
+    const face={
+      rack:[2.62,3.6,-6.75],metro:[2.21,3.25,-6.84],tram:[2.21,3.25,-6.84],
+      rescue:[2.36,3.23,-6.84],double:[2.98,3.83,-6.84],
+      plough:[3.13,3.96,1.45],diesel:[3,3.84,-3.74],
+      bullet:[2.3,3.31,-4.2,-2.16],maglev:[2.34,3.18,-4.07,-1.63]
+    }[model];
+    if(!face)return;
+    const [base,top,z,rake=z]=face;
+    const streamlined=rake!==z;
+    const industrial=model==='plough'||model==='diesel';
+    for(const side of [-1,1]){
+      beam(g,rubber,[.97*side,base,z],[.54*side,base+(top-base)*.51,(z+rake)/2],.037);
+      beam(g,dark,[.69*side,base+(top-base)*.17,z+.17*(rake-z)],[.28*side,top,rake],.035);
+      if(industrial){
+        const end=model==='plough'?1.33:-.4;
+        for(let k=0;k<5;k++)box(g,steel,1.44*side,.46+.19*k,end,.27,.043,.82);
+        box(g,steel,1.55*side,2.15,end,.047,1.84,.047);
+        if(model==='plough'){
+          box(g,rubber,1.21*side,2.06,-1,.05,1.12,3.96);
+          for(let i=0;i<11;i++)box(g,iron,1.25*side,1.6+i*.094,-1,.061,.042,3.88);
+          for(const a of [-4.7,-3,-1,1])box(g,steel,side*1.41,1.78,a,.044,1.07,.044);
+          box(g,steel,side*1.41,2.3,-1.85,.049,.049,5.75);
+        }
+      }else if(!streamlined){
+        box(g,steel,1.625*side,1.09,0,.044,.046,12.7);
+        box(g,rubber,1.33*side,base-.06,z+.03,.09,.12,.083);
+        beam(g,steel,[side*1.42,top,-6.21],[side*1.8,top,-6.14],.046);
+        box(g,dark,1.78*side,top-.186,-6.14,.2,.37,.128,.047);
+        for(const z of [-4.57,4.54])box(g,steel,side*1.439,.845,z,.33,.091,1.42);
+        if(model==='double'||model==='rescue'){
+          box(g,rubber,1.604*side,2.218,4.4,.041,2.63,1.499);
+          for(const dir of [-1,1]){
+            box(g,steel,1.632*side,2.218,4.4+dir*.351,.041,2.55,.68);
+            box(g,glass,1.66*side,2.7,4.4+dir*.351,.034,1.12,.47);
+          }
+        }
+      }else{
+        for(let k=0;k<2;k++){
+          box(g,rubber,1.543*side,1.05,k*4,.061,.27,2.08);
+          for(let j=0;j<3;j++)box(g,iron,1.579*side,.968+j*.082,k*4,.044,.033,2.02);
+        }
+        box(g,band,1.555*side,2.123,2.53,.038,.032,7.65);
+      }
+    }
+    if(!streamlined&&!industrial&&model!=='tram'){
+      for(const a of [-2.1,2.1]){
+        const y=model==='double'?4.45:model==='metro'?4.37:4.18;
+        box(g,iron,0,y,a,1.67,.18,2.27,.08);
+        for(let k=-7;k<=7;k++)box(g,steel,0,y+.1,a+k*.133,1.47,.038,.055);
+      }
+    }
+  }
+
   function build(index){
     const spec=trains[index],g=group(engine);
-    const body=paint(spec.color,{roughness:.32,metalness:.11}),band=paint(spec.trim);
+    const body=kit.enamel(paint(spec.color,{roughness:.32,metalness:.11})),band=paint(spec.trim);
     models.push(g);
     // Buffers, coupler and footsteps shared by every added engine.
     box(g,rubber,0,.74,-6.67,2.8,.38,.51,.09);
@@ -307,6 +387,7 @@ function buildEngines(kit,engine,original,coaches,trim){
       box(g,steel,side*1.19,.62,0,.07,.1,11);
     }
     animations.push(builders[spec.model](g,spec,body,band)||null);
+    fittings(g,spec.model,band);
     batch(g);g.visible=false;
   }
   for(let i=1;i<trains.length;i++)build(i);

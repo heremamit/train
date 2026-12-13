@@ -1,8 +1,8 @@
-// Run with node tools/offline.mjs after changing any of the three textures.
+// Run with node tools/offline.mjs after changing any of the textures.
 import {readFileSync,writeFileSync} from 'node:fs';
 const assets=new URL('../assets/',import.meta.url);
 const textures={};
-for(const name of ['alps','spruce','meadow']){
+for(const name of ['alps','spruce','meadow','granite','ballast','verge']){
   const bytes=readFileSync(new URL(name+'.webp',assets));
   textures[name]='data:image/webp;base64,'+bytes.toString('base64');
 }

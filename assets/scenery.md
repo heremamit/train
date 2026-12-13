@@ -1,6 +1,6 @@
 # Scenery
 
-The built-in image generation tool produced three textures. The WebP copies are used in the 3D world. The train, passengers, track, platforms and architecture are modeled in code.
+The built-in image generation tool produced six textures. The WebP copies are used in the 3D world. The train, passengers, track, platforms and architecture are modeled in code.
 
 ## [alps.webp](alps.webp)
 
@@ -13,3 +13,15 @@ Use case: photorealistic-natural. Square seamless texture, 3D game material. Dir
 ## [spruce.webp](spruce.webp)
 
 Use case: photorealistic-natural. Game texture, vertical portrait 1:2 aspect ratio. One complete tall European alpine Norway spruce conifer tree isolated on transparent background for a 3D landscape. Very detailed photograph of a healthy mature pine with a long tapering pointed crown, irregular layers of drooping deep forest green branches, flecks of warm daylight from the right, fine needles, many small gaps, rustic rough brown lower trunk visible at base. Eye-level side view. Whole single tree centred from tip to base with small margins. No ground or shadow or landscape or other items. Real transparency.
+
+## [ballast.webp](ballast.webp)
+
+Square tileable, seamless material texture for a photoreal railway simulator. Orthographic overhead photograph of a 1.65 by 1.65 metre patch of authentic weather-worn railway ballast. Only irregular jagged chunky crushed granite stones, about 35 stones across the image. Muted earthy warm grey, taupe, hints of rust and charcoal, light catching edges, darker tiny cavities between stones; fine detail, realistic natural contrast. Even diffuse outdoor daylight. Full bleed. No rails, no vegetation, no sleepers, no text.
+
+## [granite.webp](granite.webp)
+
+Square seamless tileable alpine cliff texture for a high fidelity simulation. Full frame natural photograph of steep alpine weathered grey granite rock face in the Swiss Alps in diffuse daylight. 12 metres across view, straight on; intricate fractures and irregular angular ledges of slate grey stone with silver mineral veins, subtle ochre lichens in fissures. No sky, greenery, snow, vegetation, objects, text, borders or cast shadows. Edge to edge detailed raw rock texture with very even illumination.
+
+## [verge.webp](verge.webp)
+
+An isolated single short patch of wild alpine grass and fine wildflowers, for a 3D game billboard on a completely transparent background. Photorealistic cutout, wide landscape 3:1. Seen directly from the side, eye at grass height, a dense long irregular strip of layered grass tufts with green and straw blades bending over, thin seed stalks extending higher, scattered tiny wild white daisies and yellow buttercups, summer in Swiss Alps. Dark green base to backlit pale chartreuse tips. Grass grows from a flat horizontal baseline along the bottom, naturally tapers on far left and right. Fine organic detail. Only grass and tiny flowers. No soil, rocks, scenery, borders, text or shadows.

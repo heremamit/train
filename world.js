@@ -60,29 +60,24 @@ function alpineWorld(host, names, length, route='valley') {
   scene.background=new T.Color(0x3186d6);
   scene.fog=new T.FogExp2(0xa1c6df,.0039);
   const sun = new T.DirectionalLight(0xffebcb,2.38);
-  sun.castShadow = true; sun.shadow.mapSize.set(2048,2048);
+  const shadowSize=min(innerWidth,innerHeight)<600?1024:2048;
+  sun.castShadow = true; sun.shadow.mapSize.set(shadowSize,shadowSize);
   Object.assign(sun.shadow.camera,{left:-32,right:32,top:32,bottom:-32,near:1,far:150});
   sun.shadow.normalBias=.023; sun.shadow.bias=-.00016;
   const sky_light=new T.HemisphereLight(0xe4f2ff,0x97866b,1.65);
   scene.add(sun,sun.target,sky_light);
 
-  const iron=paint(0x414b52,{metalness:.32}), dark=paint(0x172128), rubber=paint(0x0f141a),
-    cream=paint(0xfff3d7), steel=paint(0xa5acac,{metalness:.24}), yellow=paint(0xffbf1d),
-    concrete=paint(0xa39d92), timber=paint(0x71432d), roof=paint(0x65372a), chalk=flat(0xfff8df),
-    navy=paint(0x16314c),red=paint(0xe92021,{roughness:.27,metalness:.18}),
-    glass=paint(0x142532,{roughness:.16,metalness:.25});
-  const reflection=panorama.clone();
-  reflection.mapping=T.EquirectangularReflectionMapping;
-  // Share one loaded panorama between the horizon and the glazing.
-  const reflect = () => {
-    if(!panorama.image) return;
-    reflection.needsUpdate=true;
-    for(const m of [glass,red,steel,iron]) {
-      m.envMap=reflection; m.envMapIntensity=m===glass?1.8:.66; m.needsUpdate=true;
-    }
-  };
-  if(panorama.image) reflect();
-  else panorama.onUpdate=()=>{panorama.onUpdate=null;reflect()};
+  const surfaces=railwayMaterials(T,paint,draw,texture,panorama,sky);
+  const {enamel,concrete,ground,ballast,ties,paving,shadow}=surfaces;
+  const iron=enamel(paint(0x404951,{metalness:.45,roughness:.49}),.08),
+    dark=paint(0x192126),rubber=paint(0x101416),cream=paint(0xfff3d7),
+    steel=enamel(paint(0xb9c2c4,{metalness:.58,roughness:.32}),.44),yellow=paint(0xffbf1d),
+    timber=paint(0x71432d), roof=paint(0x65372a), chalk=flat(0xfff8df),
+    navy=paint(0x16314c),red=enamel(paint(0xd90f16,{roughness:.33,metalness:.13})),
+    glass=enamel(paint(0x091621,{roughness:.29,metalness:.15}),.245,true);
+  const rust=paint(0x78533d),clip=paint(0x3c3531,{metalness:.22});
+  const warmWindows=enamel(glass.clone(),.32,true);
+  const shadePlane=new T.PlaneGeometry(1,1).rotateX(-PI/2);
 
   // A batch per material per section allows culling the scenery behind the cab.
   function batch(root) {
@@ -99,6 +94,9 @@ function alpineWorld(host, names, length, route='valley') {
       list.forEach((o,i)=>{b.setMatrixAt(i,new T.Matrix4().multiplyMatrices(inverse,o.matrixWorld));o.removeFromParent()});
       b.castShadow=b.receiveShadow=true;root.add(b);
     }
+    const empty=[];
+    root.traverse(o=>{if(o!==root&&o.isGroup&&!o.children.length&&!o.userData.moving)empty.push(o)});
+    for(const g of empty)g.removeFromParent();
   }
   // The same alignment drives the track mesh, rolling stock and all cameras.
   // Each loop has a straight approach, turnout and a return to the main line.
@@ -137,7 +135,7 @@ function alpineWorld(host, names, length, route='valley') {
   const bridge = s=>smooth(s,bridgeLo,bridgeLo+31)*(1-smooth(s,bridgeHi-30,bridgeHi));
   const gorgeFloor=-32;
   const height=(s,x)=>{
-    if(s<0 && x>0 && x<48)return -.36;
+    if(s<0 && x>0 && x<48)return -.36+smooth(x,13,48)*(3+2*cos(s*.037));
     const d=abs(x), roll=sin(.079*s+x*.17)*.42+sin(.22*s-x*.23)*.24;
     const hills=pow(max(d-12,0),.82)*(.39+.22*cos(s*.038+x*.067)+.2*sin(x*.03+s*.013));
     const shore=max(lake(s,x)*smooth(d,4,18),bridge(s)*lake(s,x));
@@ -147,7 +145,7 @@ function alpineWorld(host, names, length, route='valley') {
     const y=yAt(s), rugged=.8+.25*sin(s*.05+x*.09)+.15*sin(x*.21-s*.13);
     const cliff=x<0?120*(1-Math.exp(-max(-x-20-edge,0)/45))*rugged:0;
     const drop=x>0?smooth(x,9+edge,75)*(y+18):0;
-    const gorge=bridge(s)*smooth(d,2.6,8)*(y-gorgeFloor);
+    const gorge=bridge(s)*(y-gorgeFloor);
     return y-.36+smooth(d,3+edge,12+edge)*(roll+hills*.25*(1-bridge(s))+cliff*(1-bridge(s)))-drop*(1-bridge(s))-gorge;
   };
   function strip(g,mat,lo,hi,step,cross,point) {
@@ -166,18 +164,11 @@ function alpineWorld(host, names, length, route='valley') {
     geo.setIndex(indices);geo.computeVertexNormals();
     return mesh(g,geo,mat,0,0,0,false);
   }
-  const grass=texture('meadow'); grass.wrapS=grass.wrapT=T.RepeatWrapping;grass.anisotropy=8;
-  const ground=paint(0xc6b78b,{map:grass});
-  const gravel=draw(512,512,(c,w,h)=>{
-    c.fillStyle='#534b44'; c.fillRect(0,0,w,h);
-    for(let i=0;i<14500;i++){
-      const l=27+rand()*42;
-      c.fillStyle='hsl(27,10%,'+l+'%)';
-      c.fillRect(rand()*w,rand()*h,rand()*8+2,rand()*7+2);
-    }
-  });
-  gravel.wrapS=gravel.wrapT=T.RepeatWrapping;gravel.anisotropy=8;
-  const ballast=paint(0xffffff,{map:gravel}),ties=paint(0x574335);
+  const verge=flat(0xdfd292,{map:texture('verge'),side:T.DoubleSide,alphaTest:.26});
+  const vergeSections=[];
+  // Seed the trackside planting separately from the buildings and forest.
+  let garden=67;
+  const random=()=> (garden=garden*16807%2147483647)/2147483647;
   const pine=flat(0xffffff,{map:texture('spruce'),alphaTest:.48,side:T.DoubleSide});
   const treePlane=new T.PlaneGeometry(1,1);treePlane.translate(0,.5,0);
   const treeTemp=new T.Object3D();
@@ -185,17 +176,21 @@ function alpineWorld(host, names, length, route='valley') {
   function rails(parent,lo,hi,lane){
     const pos=(s,[x,y])=>{
       const a=yaw(s,lane);
-      return [xAt(s,lane)+x*cos(a),y+abs(lane)*.004+yAt(s),-s-x*sin(a),x/3,s/3];
+      return [xAt(s,lane)+x*cos(a),y+abs(lane)*.004+yAt(s),-s-x*sin(a),x/1.48,s/1.48];
     };
-    strip(parent,ballast,lo,hi,1,[[-2.35,-.4],[-1.46,-.19],[1.46,-.19],[2.35,-.4]],pos);
+    strip(parent,ballast,lo,hi,1,[[-2.4,-.41],[-1.45,-.157],[1.45,-.157],[2.4,-.41]],pos);
     for(const x of [-.75,.75]){
-      strip(parent,steel,lo,hi,1,[[x-.055,0],[x+.055,0]],pos);
-      strip(parent,iron,lo,hi,1,[[x-.041,-.14],[x-.041,-.01],[x+.041,-.01],[x+.041,-.14]],pos);
+      strip(parent,steel,lo,hi,1,[[x-.04,-.009],[x-.034,0],[x+.034,0],[x+.04,-.009]],pos);
+      strip(parent,rust,lo,hi,1,[[x-.08,-.121],[x-.014,-.092],[x-.014,-.042],[x-.04,-.037],[x-.04,-.009],
+        [x+.04,-.009],[x+.04,-.037],[x+.014,-.042],[x+.014,-.092],[x+.08,-.121]],pos);
     }
     for(let s=lo;s<hi-.001;s+=2/3){
       const tie=along(group(parent),s,0,.004*abs(lane),lane,true);
-      box(tie,ties,0,-.14,0,2.65,.13,.24);
-      for(const a of [-.75,.75])box(tie,iron,a,-.066,0,.35,.035,.2);
+      box(tie,ties,0,-.186,0,2.65,.13,.245);
+      for(const a of [-.75,.75]){
+        box(tie,clip,a,-.114,0,.34,.022,.213);
+        for(const side of [-1,1])box(tie,clip,a+.092*side,-.089,0,.059,.052,.09);
+      }
     }
   }
   const entrance=length*2+220,exit=length*2+380;
@@ -255,6 +250,7 @@ function alpineWorld(host, names, length, route='valley') {
       box(portal,concrete,4.95*cos(a),3.4+4.95*sin(a),0,.6,.637,1).rotation.z=a;
     }
   }
+  strip(tunnel,ballast,entrance,exit,1,[[-4.64,-.26],[4.64,-.26]],onTrack);
   for(let s=entrance+4;s<exit;s+=8){
     const fittings=along(group(tunnel),s);
     for(const side of [-1,1]){
@@ -266,26 +262,22 @@ function alpineWorld(host, names, length, route='valley') {
   batch(tunnel);
   const headlights=new T.SpotLight(0xffedc4,0,38,.7,.75,1.5);
   scene.add(headlights,headlights.target);
-  const water=mesh(scene,new T.PlaneGeometry(360,length+80,100,Math.round(length/3.4)),paint(0x299ab0,{roughness:.32,flatShading:true}),60,-6,-length*1.5,false);
-  water.rotation.x=-PI/2;
-  // In the mountains the same water becomes a river at the bottom of the gorge.
-  if(mountain)water.position.y=gorgeFloor+3.5;
-  const wp=water.geometry.attributes.position;
-  for(let i=0;i<wp.count;i++)wp.setZ(i,rand()*.32);
-  water.geometry.computeVertexNormals();
+  const water=alpineWater(T,window.RailKit.Water,length);
+  water.position.set(90,mountain?gorgeFloor+3.5:-6,-length*1.5);
+  scene.add(water);
   const catenary=group(scene);
-  for(let lo=-162;lo<end+180;lo+=54){
+  for(let lo=-270;lo<end+218;lo+=54){
     const chunk=group(scene),hi=lo+54;
-    strip(chunk,ground,lo,hi,2,[-340,-190,-140,-100,-75,-58,-44,-34,-27,-21,-16,-12,-9,-7,-5,-3,0,3,5,7,9,12,16,21,27,34,44,58,75,100,140,190,340],
-      (s,x)=>[xAt(s)+x,height(s,x),-s,x/7,s/7]);
+    strip(chunk,ground,lo,hi,2,[-340,-240,-190,-140,-100,-75,-58,-44,-34,-27,-21,-16,-12,-9,-7,-5,-3,0,3,5,7,9,12,16,21,27,34,44,58,75,100,140,190,240,340],
+      (s,x)=>[xAt(s)+x,height(s,x),-s,x/5,s/5]);
     rails(chunk,lo,hi,0);
     const trees=[];
     for(let i=0;i<167;i++){
       const s=lo+rand()*54,x=(i%2?1:-1)*(6+pow(rand(),1.55)*144);
       const y=height(s,x);
-      const under=mountain?bridge(s)>.2&&abs(x)<70:y<-3;
+      const under=mountain?bridge(s)>.2:y<-3;
       if(under || abs(x)<spread(s)*1.6+6 || x>0 && x<11 || abs(x)<19 && names.some((_,j)=>abs(s-j*length+18)<48))continue;
-      if(s<0 && x>0 && x<53)continue;
+      if(s<0 && x>0 && x<15)continue;
       if(s>entrance-14 && s<exit+14 && abs(x)<25)continue;
       const h=min(1,abs(x)/15)*(7+rand()*13);
       trees.push([xAt(s)+x,y-.4,-s,h,.68+rand()*.48]);
@@ -298,12 +290,43 @@ function alpineWorld(host, names, length, route='valley') {
         forest.setColorAt(i*2+j,new T.Color(b*.82,b,b*.9));
       }
     });
-    forest.castShadow=true;chunk.add(forest);
+    forest.castShadow=forest.receiveShadow=true;chunk.add(forest);
+    const shade=new T.InstancedMesh(shadePlane,shadow,trees.length);
+    trees.forEach(([x,y,z,h],i)=>{
+      treeTemp.position.set(x,y+.47,z);treeTemp.scale.set(h*.57,1,h*.49);
+      treeTemp.updateMatrix();shade.setMatrixAt(i,treeTemp.matrix);
+    });
+    chunk.add(shade);
+    const tufts=new T.InstancedMesh(treePlane,verge,590);
+    let count=0;
+    for(let i=0;i<590;i++){
+      const s=lo+random()*54,side=i%2?1:-1;
+      if(bridge(s)>.01 || inTunnel(s) || side<0&&names.some((_,j)=>abs(s-j*length+24)<33))continue;
+      const d=side*(2.19+spread(s)*1.6+pow(random(),2.1)*8);
+      const z=-s-d*sin(yaw(s)),x=xAt(s)+d*cos(yaw(s)),y=height(-z,x-xAt(-z));
+      if(y<yAt(s)-1.6)continue;
+      const h=.194+random()*.35,b=.69+random()*.56;
+      treeTemp.position.set(x,y-.133,z);treeTemp.scale.set(h*(1.4+random()*1.4),h,1);
+      treeTemp.rotation.y=random()*PI;
+      treeTemp.updateMatrix();tufts.setMatrixAt(count,treeTemp.matrix);
+      tufts.setColorAt(count++,new T.Color(b*.65,b,b*.88));
+    }
+    tufts.count=count;tufts.receiveShadow=true;chunk.add(tufts);
+    vergeSections.push({s:lo+27,tufts,shade,chunk});
     for(let s=lo+13;s<hi;s+=27){
       // Keep poles clear of the view from the station platform.
-      const offset=names.findIndex((_,i)=>Math.abs(s-length*i-6)<8);
+      const offset=names.findIndex((_,i)=>Math.abs(s-length*i-4)<9);
       const wide=featureAt(s)>143 && featureAt(s)<246;
       const pole=along(group(catenary),offset<0?s:offset*length+14,wide?12:0);
+      if(!wide){
+        // Keep supports outside the platform canopy. Mirrored instanced
+        // geometry would flip face winding, so rotate the entire arm.
+        pole.rotation.y+=PI;
+        if(names.some((_,i)=>s>i*length-58 && s<i*length-1)){
+          pole.position.x-=6;
+          box(pole,iron,-3,6.05,0,6.25,.09,.12);
+        }
+      }
       if(wide)box(pole,iron,-6,6.05,0,16,.09,.12);
       box(pole,concrete,3.45,0,0,.55,.86,.55);
       box(pole,iron,3.45,3.2,0,.16,6.5,.18);
@@ -383,26 +406,55 @@ function alpineWorld(host, names, length, route='valley') {
   function house(g,x,y,z,scale){
     const home=group(g,x,y,z);home.scale.setScalar(scale);
     box(home,cream,0,2.5,0,8,5,6);
+    box(home,concrete,0,.23,0,8.11,.49,6.13);
+    box(home,timber,0,3.16,0,8.2,.16,6.2);
+    box(home,timber,0,5.9,0,3.74,.94,6.05);
+    for(const a of [-3.89,3.89])for(const b of [-2.94,2.94])box(home,timber,a,2.32,b,.35,4.54,.31);
     box(home,timber,0,4.6,0,8.08,1.6,6.1);
     for(const side of [-1,1]){
       box(home,roof,side*2.32,5.9,0,5.35,.31,7.8).rotation.z=-side*.39;
+      for(const b of [-1.46,1.46]){
+        box(home,timber,side*4.037,1.83,b,.19,1.85,1.35);
+        box(home,warmWindows,side*4.156,1.83,b,.076,1.67,1.17);
+        box(home,cream,side*4.2,1.83,b,.054,1.7,.082);
+        box(home,cream,side*4.2,1.83,b,.054,.082,1.18);
+      }
       for(const a of [-2,0,2]){
         for(const h of [1.65,3.89]){
           box(home,timber,a,h,side*3.1,1.28,1.65,.17);
-          box(home,glass,a,h,side*3.2,1,1.36,.1);
+          box(home,timber,a,h-.84,side*3.22,1.54,.094,.27);
+          box(home,warmWindows,a,h,side*3.2,1,1.36,.1);
           box(home,cream,a,h,side*3.27,.07,1.36,.05);
           box(home,cream,a,h,side*3.27,1,.07,.05);
         }
       }
     }
     box(home,concrete,1.9,6,1,.8,2.9,.8);
+    box(home,roof,1.9,7.45,1,.94,.15,.94);
   }
+  const clockFace=flat(0xffffff,{map:draw(256,256,c=>{
+    c.translate(128,128);c.fillStyle='#faf5e5';c.fillRect(-128,-128,256,256);
+    c.fillStyle='#14212b';
+    for(let j=0;j<60;j++){
+      c.rotate(PI/30);
+      if(j%5)c.fillRect(-2,-121,4,10);else c.fillRect(-5,-121,10,27);
+    }
+    c.save();c.rotate(-1.05);c.fillRect(-6,-68,12,84);c.restore();
+    c.rotate(.95);c.fillRect(-4,-94,8,114);
+    c.rotate(1.23);c.fillStyle='#df2713';c.fillRect(-2,-95,4,127);
+  })});
+  const seatWood=paint(0x9b552b);
   names.forEach((name,i)=>{
     const g=group(scene,0,yAt(length*i),-length*i);
-    box(g,concrete,-5.3,.22,24,6.9,1.1,64);
+    for(let k=-7;k<56;k+=2)box(g,concrete,-5.3,.18,k,6.9,1.04,2);
+    const edge=box(g,paving,-5.3,.724,24,6.96,.098,64);
+    edge.geometry=cube.clone();
+    const uv=edge.geometry.attributes.uv;
+    for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*3,uv.getY(i)*28);
+    box(g,iron,-1.83,.63,24,.08,.067,64);
     box(g,yellow,-2.18,.783,24,.15,.022,64);
     box(g,cream,-1.91,.79,24,.12,.025,64);
-    for(let k=-8;k<56;k+=2)box(g,iron,-5.35,.777,k,6.9,.01,.014);
+    for(let k=-8;k<56;k+=.145)box(g,yellow,-2.39,.782,k,.22,.022,.074);
     const shelter=group(g); buildings.push(shelter);
     for(let k=-4;k<51;k+=9){
       box(shelter,iron,-6,2.95,k,.18,4.5,.18);
@@ -414,6 +466,24 @@ function alpineWorld(host, names, length, route='valley') {
     for(let k=0;k<4;k++){
       const hut=group(shelter,-12,.77,3+k*13);hut.rotation.y=PI/2;
       house(hut,0,0,0,1.35);
+    }
+    // Platform seats and lights are behind the counting area.
+    for(let z=1;z<50;z+=8){
+      for(const d of [-1,1]){
+        box(shelter,iron,-6.69,1.013,z+d*.97,.57,.46,.081);
+        box(shelter,iron,-6.986,1.454,z+d*.97,.064,.83,.072);
+      }
+      for(let j=0;j<4;j++){
+        box(shelter,seatWood,-6.935+j*.145,1.268,z,.132,.063,2.71);
+        box(shelter,seatWood,-6.932,1.357+j*.142,z,.064,.125,2.71);
+      }
+      box(shelter,iron,-5.51,5.07,z,6.38,.144,.107);
+      box(shelter,iron,-5.51,4.88,z,.142,.52,.129);
+    }
+    for(const z of [-3.9,25.4]){
+      box(shelter,iron,-6.92,4.408,z,.06,1.44,.06);
+      mesh(shelter,new T.CylinderGeometry(.469,.469,.195,40),dark,-6.92,3.536,z).rotation.x=PI/2;
+      for(const dir of [-1,1])mesh(shelter,new T.CircleGeometry(.417,48),clockFace,-6.92,3.536,z+dir*.101,false).rotation.y=dir===1?0:PI;
     }
     const text=label(name,5,1);
     for(const k of [-1,12,28,44]){
@@ -428,7 +498,7 @@ function alpineWorld(host, names, length, route='valley') {
     number.rotation.y=PI-.22;
     box(g,dark,-3.6,1.16,-1,.09,1.2,.09);
     stations.push(number);
-    batch(shelter);batch(g);
+    batch(shelter);shelter.userData.moving=true;batch(g);
     if(i===names.length-1)return;
     junction(i);
     const signal=along(group(scene),length*i+lead+134);
@@ -453,28 +523,12 @@ function alpineWorld(host, names, length, route='valley') {
     village.rotation.y=rand()*PI;house(village,0,0,0,1+rand()*.9);batch(village);
   }
   if(mountain){
-    // Faceted snow-capped peaks beyond the ridges, and boulders scattered on the slopes.
-    const rock=paint(0x77716b,{flatShading:true,roughness:.95}),cap=paint(0xf3f7ff,{flatShading:true,roughness:.7});
-    for(let k=0;k<Math.round(26*scale);k++){
-      // Keep each base well clear of the rails, including the 27 m bends.
-      const h=110+rand()*170,r=h*(.45+rand()*.25),top=h*.36,seed=rand()*9;
-      const s=-120+rand()*(end+320),side=k%2?1:-1,x=side*(r*1.06+70+rand()*130);
-      const geo=new T.ConeGeometry(r,h,7,5),pos=geo.attributes.position;
-      for(let i=0;i<pos.count;i++){
-        const vy=pos.getY(i);
-        if(vy>h/2-top)continue;
-        const f=1+.16*sin(Math.atan2(pos.getZ(i),pos.getX(i))*3+vy*.04+seed);
-        pos.setX(i,pos.getX(i)*f);pos.setZ(i,pos.getZ(i)*f);
-      }
-      geo.computeVertexNormals();
-      const peak=group(scene,xAt(s)+x,height(s,x)-10,-s);peak.rotation.y=rand()*PI;
-      mesh(peak,geo,rock,0,h/2,0,false);
-      mesh(peak,new T.ConeGeometry(r*top/h*1.08,top*1.04,7,1),cap,0,h-top*.52,0,false);
-    }
+    // Leave the distant snow line visible behind the near granite escarpments.
+    const rock=paint(0xd4cebc,{map:surfaces.rock,flatShading:true,roughness:.95});
     const stone=new T.DodecahedronGeometry(1,0);
     for(let k=0;k<Math.round(90*scale);k++){
       const s=rand()*end,x=(k%2?1:-1)*(7+rand()*40);
-      if(bridge(s)>.05 || abs(x)<22 && names.some((_,j)=>abs(s-j*length+18)<48) || s>entrance-14 && s<exit+14 && abs(x)<25)continue;
+      if(bridge(s)>.05 || abs(x)<spread(s)*1.6+8 || abs(x)<22 && names.some((_,j)=>abs(s-j*length+18)<48) || s>entrance-14 && s<exit+14 && abs(x)<25)continue;
       const r=.5+rand()*2;
       const b=mesh(scene,stone,rock,xAt(s)+x,height(s,x)+r*.3,-s);
       b.scale.set(r,r*(.6+rand()*.5),r*(.8+rand()*.4));b.rotation.set(rand()*3,rand()*3,0);
@@ -506,16 +560,21 @@ function alpineWorld(host, names, length, route='valley') {
     c.fillStyle=grad;c.fillRect(0,0,128,128);
   });
   const glow=new T.SpriteMaterial({map:halo,transparent:true,depthWrite:false,blending:T.AdditiveBlending});
-  const coachPaints=[red.clone(),red.clone(),red.clone()],coachTrim=cream.clone();
+  const coachPaints=Array.from({length:3},()=>enamel(red.clone())),coachTrim=cream.clone();
+  const kit={T,enamel,group,box,mesh,beam,oval,paint,flat,label,shell,glow,batch,iron,steel,dark,rubber,glass,cream,red,chalk,draw};
   let original;
   for(let k=0;k<4;k++){
     const chassis=group(scene); cars.push(chassis);
     let g=chassis;
     if(!k){
-      original=g=group(chassis);original.userData.moving=true;
+      original=g=group(chassis);
       shell(g,red,[[.57,1.23,6.64],[.78,1.43,6.97],[1.08,1.52,7.1],[1.92,1.55,6.97],[2.14,1.53,6.87]]);
       shell(g,glass,[[2.14,1.53,6.87],[2.48,1.52,6.72],[3.64,1.44,6.06],[3.84,1.33,5.8]]);
       shell(g,iron,[[3.84,1.33,5.8],[4,1.14,5.56],[4.08,.85,5.25],[4.1,0,5.1]]);
+      shell(g,rubber,[[2.096,1.54,6.91],[2.163,1.54,6.88]]);
+      shell(g,red,[[3.715,1.44,6.015],[3.845,1.36,5.84]]);
+      shell(g,iron,[[.55,1.235,6.65],[.82,1.462,7.027]]);
+      expressFittings(kit,g);
       shell(g,cream,[[1.29,1.542,7.09],[1.345,1.546,7.084]]);
       shell(g,cream,[[1.39,1.547,7.073],[1.42,1.55,7.07]]);
       box(g,dark,0,3.89,-5.865,1,.31,.16,.06);
@@ -539,7 +598,6 @@ function alpineWorld(host, names, length, route='valley') {
         box(g,rubber,side*1.565,2.44,-3.85,.04,2.37,1.1);
         box(g,red,side*1.592,2.44,-3.85,.036,2.3,1.01);
         box(g,glass,side*1.617,2.91,-3.85,.03,1.02,.82);
-        for(let j=0;j<6;j++)box(g,iron,side*1.54,2.9,-2+j*1.35,.06,1.57,.09);
       }
       box(g,iron,0,4.13,1,1.7,.23,3.8,.08);
       for(const x of [-.51,.51]){
@@ -547,6 +605,7 @@ function alpineWorld(host, names, length, route='valley') {
         beam(g,red,[x,4.81,-.55],[x,5.36,.82],.072);
       }
       box(g,dark,0,5.38,.82,2.36,.08,.26);
+      batch(original);original.userData.moving=true;
     } else {
       const coachPaint=coachPaints[k-1];
       box(g,coachPaint,0,2.4,0,3.05,3.14,13.78,.26);
@@ -555,7 +614,13 @@ function alpineWorld(host, names, length, route='valley') {
       box(g,rubber,0,2.36,-7.12,2.59,2.95,.67,.12);
       for(const side of [-1,1]){
         box(g,coachTrim,side*1.535,1.39,0,.02,.11,13.42);
-        for(let j=-3;j<=3;j++)box(g,glass,side*1.55,2.62,j*1.42,.08,1.22,1.26,.04);
+        for(let j=-3;j<=3;j++){
+          box(g,rubber,side*1.55,2.62,j*1.42,.062,1.29,1.35);
+          box(g,warmWindows,side*1.563,2.62,j*1.42,.063,1.21,1.26,.031);
+          box(g,iron,side*1.601,2.98,j*1.42,.025,.032,1.27);
+        }
+        for(let j=0;j<3;j++)box(g,iron,side*1.12,4.05,4-j*3.8,.16,.16,2.8);
+        for(const z of [-5.86,5.86])box(g,steel,side*1.46,.85,z,.39,.07,1.47);
         for(const z of [-5.86,5.86]){
           box(g,rubber,side*1.56,2.22,z,.042,2.56,1.4);
           for(const dir of [-1,1]){
@@ -569,6 +634,11 @@ function alpineWorld(host, names, length, route='valley') {
       }
     }
     g=chassis;
+    runningGear(kit,g);
+    for(const z of [-4.6,0,4.6]){
+      const ao=mesh(g,shadePlane,shadow,0,-.056,z,false);
+      ao.scale.set(5,1,8.9);
+    }
     box(g,dark,0,.71,0,2.65,.49,12.5);
     box(g,iron,0,.48,0,2.4,.56,5.8,.1);
     for(const z of [-4.42,4.42]){
@@ -576,14 +646,13 @@ function alpineWorld(host, names, length, route='valley') {
       for(const dz of [-.95,.95]){
         const axle=group(g,0,.438,z+dz);axles.push(axle);
         for(const side of [-1,1]){
-          mesh(axle,new T.CylinderGeometry(.435,.435,.2,24),rubber,.76*side).rotation.z=PI/2;
-          oval(g,steel,1.13*side,.44,z+dz,.085,.175,.175);
+          mesh(axle,new T.CylinderGeometry(.435,.435,.185,32),steel,.76*side).rotation.z=PI/2;
+          mesh(axle,new T.CylinderGeometry(.399,.399,.051,28),dark,.873*side).rotation.z=PI/2;
         }
       }
     }
     batch(g);
   }
-  const kit={T,group,box,mesh,beam,oval,paint,flat,label,shell,glow,batch,iron,steel,dark,rubber,glass,cream,red,chalk,draw};
   const animateEngine=buildEngines(kit,cars[0],original,coachPaints,coachTrim);
   const interior=createCab(kit,scene,camera);
   // crowd holds every passenger model. people is the line-up waiting at the current station.
@@ -809,20 +878,24 @@ function alpineWorld(host, names, length, route='valley') {
   }
   stars.renderOrder=-9;stars.visible=false;scene.add(stars);
   const times=[
-    {sun:0xffebcb,si:2.38,hemi:1.65,sky:0xffffff,fog:0xa1c6df,bg:0x3186d6,elev:55,glow:0,tree:0xffffff},
+    {sun:0xffe6be,si:3.14,hemi:1.29,sky:0xffffff,fog:0xbad2df,bg:0x3186d6,elev:55,glow:0,tree:0xffffff},
     {sun:0xffa166,si:1.75,hemi:1.05,sky:0xffbf96,fog:0xd8a68c,bg:0xe2895c,elev:14,glow:.25,tree:0xe8c4a8},
     {sun:0x9fb7ff,si:.42,hemi:.34,sky:0x26365e,fog:0x0d1729,bg:0x091327,elev:42,glow:1,tree:0x3c4a66}
   ];
   let mood=times[0],night=0,snowing=false;
   function setWeather(mode,snow){
     mood=times[mode]||times[0];night=mode===2?1:0;snowing=!!snow;
+    surfaces.snow.value=snowing?.87:0;
+    verge.color.set(mood.tree).multiplyScalar(.46);
     sun.color.set(mood.sun);sun.intensity=mood.si;
+    water.material.uniforms.sunColor.value.set(mood.sun).multiplyScalar(mood.si*.29);
+    water.material.uniforms.waterColor.value.set(0x0e7288).multiplyScalar(mood.si*.33);
     sky_light.intensity=mood.hemi;sky.material.color.set(mood.sky);
     scene.background.set(mood.bg);
     scene.fog.color.set(snowing&&mode===0?0xd5e1ea:mood.fog);
     scene.fog.density=(snowing?.0062:.0039)*(mountain?.8:1);
     stars.visible=mode===2&&!snowing;
-    glass.emissive.set(0xffc76a);glass.emissiveIntensity=mood.glow*.42;
+    warmWindows.emissive.set(0xffbf68);warmWindows.emissiveIntensity=mood.glow*.44;
     flakes.visible=snowing;
     // Trees use an unlit material, so they are tinted by hand to match the light.
     pine.color.set(mood.tree);
@@ -924,6 +997,12 @@ function alpineWorld(host, names, length, route='valley') {
     const atStation=phase==='platform'||phase==='depart',counting=phase==='count'||phase==='boarding';
     const depot=phase==='depot', fork=phase==='track'||phase==='switched';
     const herding=phase==='animal'||phase==='shoo';
+    for(const section of vergeSections){
+      const distance=abs(section.s-s);
+      section.tufts.visible=distance<124&&!snowing;
+      section.shade.visible=distance<158;
+      section.chunk.visible=distance<480;
+    }
     placeAnimal(state,time);
     catenary.visible=!fork;
     signals[leg].signal.visible=!fork;
@@ -966,12 +1045,17 @@ function alpineWorld(host, names, length, route='valley') {
       joints.forEach((leg,j)=>leg.rotation.x=sin(t*PI*6+j*PI)*.55);
     });
     const zoom=max(1,1.32/camera.aspect);
-    const bob=state.reduced?0:sin(time*13)*.009*min(speed,25)/17;
+    const motion=state.reduced?0:min(speed/21,1);
+    const bob=motion*(sin(s*.53)*.009+sin(time*4.8)*.012);
     buildings.forEach((o,i)=>o.visible=!(counting&&i===leg+1));
     if(depot){
       const z=max(1,1.23/camera.aspect);
-      from.set(9.8*z,2.4+z*.9,-s-7.3*z);
-      look.set(0,.48-(z-1)*1.8,-s+4.55);
+      from.set(9.25*z,1.37+z*.86,-s-8.05*z);
+      look.set(0,.25-(z-1)*1.8,-s+4.55);
+      if(camera.aspect<.92){
+        from.set(9.8*z,2+z*.74,-s-7.7*z);
+        look.set(0,2.27,-s+5.14);
+      }
     }else if(herding){
       const target=leg*length+animalAt,back=s-7;
       from.set(xAt(back)+2.6,6.4,-back);
@@ -1006,7 +1090,7 @@ function alpineWorld(host, names, length, route='valley') {
       const a=yaw(s,lane), wide=min(zoom,1.35);
       const inset=smooth(s,entrance-38,entrance-15)*(1-smooth(s,exit+7,exit+26));
       const ahead=s+8*wide, offset=5.8-3.34*inset;
-      from.set(xAt(ahead,lane)+cos(a)*offset,3.6+wide-inset,-ahead-sin(a)*offset);
+      from.set(xAt(ahead,lane)+cos(a)*offset,2.79+wide-inset+bob,-ahead-sin(a)*offset);
       look.set(xAt(s-4,lane),1.94,-s+4);
     }
     // Every view above is measured from the rails, so lift it to the track height at that point.
@@ -1015,6 +1099,12 @@ function alpineWorld(host, names, length, route='valley') {
     wiper.position.x=-camera.aspect*.24; wiper.position.y=-.47;
     wiper.scale.x=min(1,camera.aspect*.66);
     camera.fov=state.walking?79:depot?48:fork||herding?48:atStation?51:counting?58:sideView?69:65;
+    if(depot && camera.aspect<.92){
+      const selection=document.getElementById('selection').getBoundingClientRect();
+      const header=document.querySelector('#depot h2').getBoundingClientRect();
+      const mid=(header.bottom+selection.top)*.5;
+      camera.setViewOffset(innerWidth,innerHeight,0,innerHeight*.5-mid,innerWidth,innerHeight);
+    }else if(camera.view?.enabled)camera.clearViewOffset();
     camera.updateProjectionMatrix();
     camera.position.copy(from);camera.lookAt(look);
     interior.room.visible=state.walking;
@@ -1027,16 +1117,22 @@ function alpineWorld(host, names, length, route='valley') {
     }else if(phase==='move'){
       camera.rotateY(state.pan||0);
       camera.rotateX(state.tilt||0);
+      const curve=yaw(s+6,lane)-yaw(s-6,lane);
+      camera.rotateZ(motion*(T.MathUtils.clamp(curve*.12,-.022,.022)+sin(time*2.1)*.002));
     }
-    sky.position.copy(camera.position);sky.position.y+=245;
+    sky.position.copy(camera.position);sky.position.y+=199;
     stars.position.set(camera.position.x,0,camera.position.z);
     snowfall(time);
     const center=xAt(s,lane);
     headlights.position.set(center,1.85+yAt(s),-s-.45);
     headlights.target.position.set(xAt(s+12,lane),.35+yAt(s+12),-s-12);
     const darkness=smooth(s,entrance-30,entrance)*(1-smooth(s,exit-4,exit+6));
+    surfaces.exposure.value=1-darkness*.96;
+    sky_light.intensity=mood.hemi*(1-darkness*.84);
     headlights.intensity=state.lights?38+170*night+342*darkness:0;
     sun.position.set(center+42,mood.elev+yAt(s),-s-36);sun.target.position.set(center,yAt(s),-s);
+    water.visible=mountain ? s>bridgeLo-92&&s<bridgeHi+64 : s>length-105&&s<2*length+110;
+    water.material.uniforms.time.value=time*.22;
     renderer.render(scene,camera);
   }
   function advance(s,metres,lane){
