@@ -1,6 +1,8 @@
 (() => {
   const $=selector=>document.querySelector(selector);
-  const routes={valley:['Pine Valley','Lakeview','High Pass','Summit'],mountain:['Pine Valley','Eagle Ledge','Glacier Gorge','Summit Peak']};
+  const routes={valley:['Pine Valley','Lakeview','High Pass','Summit'],mountain:['Pine Valley','Eagle Ledge','Glacier Gorge','Summit Peak'],
+    sea:['Sunny Beach','Coral Reef','Turtle Bay','Lighthouse Point']};
+  const routeNames={valley:'Valley',mountain:'Mountain',sea:'Sea'};
   const trainLength=6000;
   let length=trainLength;
   let names=routes.valley;
@@ -20,6 +22,8 @@
     hindi:{title:'हिन्दी',unit:'Hindi letters',items:Object.keys(hindiLetters)}
   };
   const flying=()=>settings.ride==='flight';
+  // Planes don't dive, so a flight on the sea route uses the valley.
+  const worldRoute=()=>flying()&&settings.route==='sea'?'valley':settings.route;
   const fleet=()=>flying()?aircraft:trains;
   const letters=()=>settings.subject!=='numbers';
   const hindi=()=>settings.subject==='hindi';
@@ -273,7 +277,7 @@
       dialog('How to fly','<p>Pick a plane and match your gate sign. Hold Thrust to speed up or Slow to ease off. Your plane takes off and lands automatically.</p><p>Match the sky marker and choose a runway by tapping its sign or the matching button. Use the camera for cockpit, outside and wing views.</p><p>'+activity+' Your tickets count on both trains and flights.</p>'+action('again','Start flight',true));
       $('#again').onclick=start;return;
     }
-    dialog('How to play','<p>Choose Numbers, English or हिन्दी on the main menu. Pick a train and its coaches, then match the platform sign.</p><p>Hold the green pedal to speed up and the red pedal to brake. The train stops at signals and stations by itself. Match the signal, then choose the requested track. Toot the horn if an animal blocks the line!</p><p>Pick Mountain for a steeper ride. Switch on the lights before the tunnel. Try day, sunset, night and snow with the buttons on the left.</p><p>'+activity+' Earn a ticket at each stop.</p>'+action('again',$('#start span').textContent,true));
+    dialog('How to play','<p>Choose Numbers, English or हिन्दी on the main menu. Pick a train and its coaches, then match the platform sign.</p><p>Hold the green pedal to speed up and the red pedal to brake. The train stops at signals and stations by itself. Match the signal, then choose the requested track. Toot the horn if an animal blocks the line!</p><p>Pick Mountain for a steeper ride, or Sea to ride under the water past fish and turtles. Switch on the lights before the tunnel. Try day, sunset, night and snow with the buttons on the left.</p><p>'+activity+' Earn a ticket at each stop.</p>'+action('again',$('#start span').textContent,true));
     $('#again').onclick=start;
   };
   $('#settings').onclick=()=>{
@@ -283,7 +287,7 @@
     function show(){
       $('#tracks').textContent=(flying()?'Runways · ':'Tracks · ')+{number:letters()?'Match a letter':'Match a number',colour:'Match a colour',free:'Free choice'}[settings.trackMode];
       $('#timeOfDay').textContent='Time · '+times[settings.time];
-      $('#route').textContent='Route · '+(settings.route==='mountain'?'Mountain':'Valley');
+      $('#route').textContent='Route · '+routeNames[worldRoute()];
       $('#snowfall').textContent='Snow '+(settings.snow?'on':'off');
       $('#voice').textContent='Spoken prompts '+(settings.speech?'on':'off');
       $('#ranges').replaceChildren();
@@ -296,7 +300,10 @@
     $('#tracks').onclick=()=>{
       settings.trackMode=trackModes[(trackModes.indexOf(settings.trackMode)+1)%3];persist();show();
     };
-    $('#route').onclick=()=>{settings.route=settings.route==='mountain'?'valley':'mountain';persist();show()};
+    $('#route').onclick=()=>{
+      const order=flying()?['valley','mountain']:['valley','mountain','sea'];
+      settings.route=order[(order.indexOf(worldRoute())+1)%order.length];persist();show();
+    };
     $('#timeOfDay').onclick=()=>{settings.time=(settings.time+1)%3;persist();weather();show()};
     $('#snowfall').onclick=()=>{settings.snow=!settings.snow;persist();weather();show()};
     $('#voice').onclick=()=>{settings.speech=!settings.speech;persist();show()};
@@ -325,7 +332,7 @@
       await document.fonts.load('800 138px Devanagari','अ').catch(()=>{});
     }
     if(playing())return;
-    if((!world||world.route!==settings.route||!!world.flying!==flying())&&!buildWorld())return;
+    if((!world||world.route!==worldRoute()||!!world.flying!==flying())&&!buildWorld())return;
     markRoute();
     state.train=trains[settings.train]?settings.train:0;
     state.plane=aircraft[settings.plane]?settings.plane:0;
@@ -343,10 +350,10 @@
   // The valley and mountain routes are separate scenes. Switching builds the other one.
   function buildWorld(){
     if(!routes[settings.route])settings.route='valley';
-    names=routes[settings.route];
+    names=routes[worldRoute()];
     try{
       world?.dispose();world=null;
-      world=alpineWorld($('#viewport'),names,length,settings.route,flying());
+      world=alpineWorld($('#viewport'),names,length,worldRoute(),flying());
     }catch(e){
       console.error(e);
       dialog(flying()?'Flight unavailable':'Train unavailable','<p>The 3D ride needs WebGL. Try a browser with hardware acceleration.</p><a href="numbers.html">Classic number game ↗</a>');
@@ -356,14 +363,15 @@
     return true;
   }
   function markRoute(){
-    document.querySelectorAll('[data-route]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.route===settings.route));
+    document.querySelectorAll('[data-route]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.route===worldRoute()));
+    $('[data-route=sea]').hidden=flying();
   }
   document.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>{
-    if(settings.route===b.dataset.route)return;
+    if(worldRoute()===b.dataset.route)return;
     settings.route=b.dataset.route;persist();
-    buildWorld();note(settings.route==='mountain'?330:523,.18,.07);
+    buildWorld();note({mountain:330,sea:440}[settings.route]||523,.18,.07);
     if(flying())return say(settings.route==='mountain'?'Mountain flight!':'Valley flight!');
-    say(settings.route==='mountain'?'Mountain mode! The train will climb up high.':'Valley ride!');
+    say({mountain:'Mountain mode! The train will climb up high.',sea:'Sea route! The train will dive under the water to see the fish.'}[settings.route]||'Valley ride!');
   });
   function selectVehicle(index){
     const options=fleet(),i=(index+options.length)%options.length;
@@ -419,7 +427,7 @@
   };
   $('#start').onclick=start;
   function beginLeg(){
-    state.s=state.leg*length;state.target=route[state.leg];state.cleared=false;
+    state.s=state.leg*length;state.target=route[state.leg];state.cleared=false;state.diveHint=false;
     if(flying())$('#altitude').textContent='0 m high';
     state.departureLane=state.leg?(state.lane??0):0;
     state.lane=null;state.n=letters()?3:state.target;
@@ -700,7 +708,7 @@
       return;
     }
     const clear=state.animal?.leg===state.leg&&state.animal.gone&&!state.cleared;
-    notice((state.lane!=null?'Next stop · '+names[state.leg+1]:state.cleared?'Junction ahead':clear?'The line is clear!':settings.route==='mountain'?'Up the mountain we go!':'Off we go!')+' Hold the green pedal',2.4);
+    notice((state.lane!=null?'Next stop · '+names[state.leg+1]:state.cleared?'Junction ahead':clear?'The line is clear!':{mountain:'Up the mountain we go!',sea:'Off to the sea!'}[worldRoute()]||'Off we go!')+' Hold the green pedal',2.4);
     nudge('#gasPedal',true);state.idleHint=false;
   }
   function award(){
@@ -763,7 +771,7 @@
       if(stop==='count')state.speed=0;
       ask(stop);
     }
-    $('#altitude').textContent=Math.round(flightHeight(next,settings.route))+' m high';
+    $('#altitude').textContent=Math.round(flightHeight(next,worldRoute()))+' m high';
     instruments();rolling(cruising()?state.speed:0);
   }
   function travel(dt){
@@ -774,6 +782,11 @@
     if(!state.lights&&!state.tunnelHint&&state.s>world.tunnelAt-Math.max(75,state.speed*6)&&state.s<world.tunnelAt){
       state.tunnelHint=true;nudge('#lights',true);
       notice('Tunnel ahead! Turn on the lights',3);say('A tunnel is coming. Turn on the lights!');
+    }
+    const dive=world.diveAt!=null&&state.s-state.leg*length;
+    if(dive!==false&&!state.diveHint&&dive>world.diveAt-Math.max(60,state.speed*4)&&dive<world.diveAt+300){
+      state.diveHint=true;
+      notice('Under the sea! Look for the fish',3);say('Here we go, under the sea! Can you see the fish and the turtles?');
     }
     const remaining=target-state.s;
     // The accelerator pulls harder at low speed and fades towards the train's top speed.

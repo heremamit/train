@@ -29,6 +29,8 @@ In **Settings**, choose a group of three or leave **Auto** selected to practice 
 
 **Mountain mode:** pick **Route · Mountain** in the depot (or in Settings) for a steeper ride. The track climbs about 135 m past Eagle Ledge and Glacier Gorge to Summit Peak, with a rock wall on one side, a long drop on the other, a tall viaduct over a river gorge and snowy peaks. Climbing holds trains back, so slow engines feel the grade.
 
+**Sea mode:** pick **Route · Sea** for a ride under the water past Sunny Beach, Coral Reef and Turtle Bay to Lighthouse Point. On every leg the line leaves the beach and dives 16 m into a glass tube along the seabed for 2.4 km. Reef fish, schools of silversides, clownfish in their anemones, sea turtles, manta rays and moon jellyfish swim around the tube, over a coral reef with seagrass, sea fans and sponges. Sunlight ripples across the sand, beams of light reach down from the surface, and looking up shows the bright circle of sky through the waves. Planes don't dive, so flights on the Sea route use the Valley.
+
 While driving, the buttons on the left switch the headlights, ring the bell, change between day, sunset and night, and turn snow on or off.
 
 **Settings** lets you practice a specific number range or advance automatically from 1–3 to 4–6 and 7–9 as you earn tickets. **Tracks** switches the junction question between *Match a number* or *Match a letter*, *Match a colour* and *Free choice*. You can also set the time of day and snow there. Settings also links to the [classic train and flight game](numbers.html), which keeps its own progress.
@@ -56,7 +58,8 @@ Tap **Walk** before leaving the platform or while driving. Drag to look around a
 
 - `game.js` handles driving, number activities, speech, sound effects and saved tickets.
 - `scenery.js` builds reflective paint and glass, moving lake reflections, terrain materials, the Alpine Express fittings and shared running gear.
-- `world.js` builds the valley and mountain railways, junctions, passengers, animals, scenery, time of day, snow and cameras. `yAt(s)` gives the track height, which is always 0 on the valley route.
+- `world.js` builds the valley, mountain and sea railways, junctions, passengers, animals, scenery, time of day, snow and cameras. `yAt(s)` gives the track height, which is always 0 on the valley route.
+- `sea.js` builds the coral reef, glass tube, sea life and underwater light for the Sea route.
 - `flight.js` builds the aircraft, cockpit, airfields and flight paths. [Flight menu artwork](assets/flight.webp) appears on the home screen.
 - `hindi.js` lists the Hindi letters and plays their clips from `assets/hindi.mp3`.
 - `trains.js` defines the fleet and builds the additional engines. `cab.js` builds the walkable cab and its controls.

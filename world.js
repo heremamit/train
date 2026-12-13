@@ -1,6 +1,6 @@
 // Coordinates are in metres. The line runs towards -Z, with a level approach at each platform.
 function alpineWorld(host, names, length, route='valley', flying=false) {
-  const mountain = route==='mountain';
+  const mountain = route==='mountain', sea = route==='sea';
   const { THREE:T, RoundedBoxGeometry } = window.RailKit;
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(58,1,.08,1800);
   const renderer = new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
@@ -312,6 +312,7 @@ function alpineWorld(host, names, length, route='valley', flying=false) {
     {sun:0x9fb7ff,si:.42,hemi:.34,sky:0x26365e,fog:0x0d1729,bg:0x091327,elev:42,glow:1,tree:0x3c4a66}
   ];
   let mood=times[0],night=0,snowing=false;
+  const fogBase=new T.Color(),backgroundBase=new T.Color();let densityBase=.0039,starsBase=false;
   function setWeather(mode,snow){
     mood=times[mode]||times[0];night=mode===2?1:0;snowing=!!snow;
     surfaces.snow.value=snowing?.87:0;
@@ -328,6 +329,8 @@ function alpineWorld(host, names, length, route='valley', flying=false) {
     flakes.visible=snowing;
     // Trees use an unlit material, so they are tinted by hand to match the light.
     pine.color.set(mood.tree);
+    fogBase.copy(scene.fog.color);backgroundBase.copy(scene.background);
+    densityBase=scene.fog.density;starsBase=stars.visible;
   }
   // Snowflakes are kept in a box around the camera and wrap as the train moves.
   const flakeCount=1600,flakePos=new Float32Array(flakeCount*3);
@@ -414,9 +417,18 @@ function alpineWorld(host, names, length, route='valley', flying=false) {
     return bend+wind+lane*spread(s);
   };
   const yaw=(s,lane=0)=>-Math.atan(xAt(s+.5,lane)-xAt(s-.5,lane));
+  // Sea mode dives into a glass tube on the seabed for the middle of every leg.
+  const diveLo=700,diveHi=3100,depth=16,seaLevel=-.6;
+  const coastAt=s=>!sea||s<0||s>=end?0:smooth(localAt(s),diveLo-260,diveLo+60)*(1-smooth(localAt(s),diveHi-60,diveHi+260));
+  const tubeAt=s=>sea&&s>0&&s<end&&localAt(s)>diveLo-12&&localAt(s)<diveHi+12;
   // Mountain mode climbs between stations and stays level along every platform.
   const climb=45;
   const yAt=s=>{
+    if(sea){
+      if(s<=0||s>=end)return 0;
+      const u=localAt(s);
+      return -depth*smooth(u,diveLo,diveLo+380)*(1-smooth(u,diveHi-380,diveHi));
+    }
     if(!mountain || s<=0) return 0;
     if(s>=end) return climb*(names.length-1);
     const leg=Math.floor(s/length);
@@ -429,10 +441,10 @@ function alpineWorld(host, names, length, route='valley', flying=false) {
     if(tilt){o.rotation.order='YXZ';o.rotation.x=pitch(s)}
     return o;
   }
-  const lake = (s,x) => mountain?0:smooth(s,length,length+100)*(1-smooth(s,2*length-66,2*length+12))*smooth(x,-52,-2);
+  const lake = (s,x) => mountain||sea?0:smooth(s,length,length+100)*(1-smooth(s,2*length-66,2*length+12))*smooth(x,-52,-2);
   // The viaduct crosses the lake (or the mountain gorge) on the second leg.
   const bridgeLo=length+2100,bridgeHi=bridgeLo+1200;
-  const bridge = s=>smooth(s,bridgeLo,bridgeLo+31)*(1-smooth(s,bridgeHi-30,bridgeHi));
+  const bridge = s=>sea?0:smooth(s,bridgeLo,bridgeLo+31)*(1-smooth(s,bridgeHi-30,bridgeHi));
   const gorgeFloor=-32;
   const height=(s,x)=>{
     if(s<0 && x>0 && x<48)return -.36+smooth(x,13,48)*(3+2*cos(s*.037));
@@ -440,6 +452,15 @@ function alpineWorld(host, names, length, route='valley', flying=false) {
     const hills=pow(max(d-12,0),.82)*(.39+.22*cos(s*.038+x*.067)+.2*sin(x*.03+s*.013));
     const shore=max(lake(s,x)*smooth(d,4,18),bridge(s)*lake(s,x));
     const edge=spread(s)*1.6;
+    if(sea){
+      // The coast falls away into a wide bay. Near the line the seabed carries the tube.
+      const land=-.36+smooth(d,3+edge,12+edge)*(roll+hills);
+      const c=coastAt(s)*(1-smooth(d,190,250));
+      if(c<=0)return land;
+      const bed=-depth-4+1.6*sin(.031*s+x*.045)+1.1*sin(.013*s-x*.07)+5*pow(max(0,sin(.0045*s+x*.013)),4);
+      const floor=yAt(s)-.5+(bed-yAt(s)+.5)*smooth(d,6.5,24);
+      return land+(min(floor,land)-land)*c;
+    }
     if(!mountain) return -.36+smooth(d,3+edge,12+edge)*(roll+hills*(1-shore))-shore*12;
     // A rock wall rises on the left and the hillside falls away on the right. The viaduct crosses a gorge.
     const y=yAt(s), rugged=.8+.25*sin(s*.05+x*.09)+.15*sin(x*.21-s*.13);
@@ -559,6 +580,8 @@ function alpineWorld(host, names, length, route='valley', flying=false) {
   scene.add(headlights,headlights.target);
 
   water.position.set(90,mountain?gorgeFloor+3.5:-6,-length*1.5);
+  // On the sea route the same water covers the bay of whichever leg the camera is on.
+  if(sea){water.scale.y=(diveHi-diveLo+760)/(length+80);water.position.x=0;water.position.y=seaLevel}
   scene.add(water);
   const catenary=group(scene);
   const rock=paint(0xd4cebc,{map:surfaces.rock,flatShading:true,roughness:.95});
@@ -569,14 +592,15 @@ function alpineWorld(host, names, length, route='valley', flying=false) {
     // A section has the same scenery on replay, independent of the frame rate.
     let seed=(lo+1000)*7919;
     const rand=()=> (seed=seed*16807%2147483647)/2147483647;
-    strip(chunk,ground,lo,hi,2,[-340,-240,-190,-140,-100,-75,-58,-44,-34,-27,-21,-16,-12,-9,-7,-5,-3,0,3,5,7,9,12,16,21,27,34,44,58,75,100,140,190,240,340],
+    const sandy=sea&&max(coastAt(lo),coastAt(hi))>0;
+    strip(chunk,sandy?sand:ground,lo,hi,2,[-340,-240,-190,-140,-100,-75,-58,-44,-34,-27,-21,-16,-12,-9,-7,-5,-3,0,3,5,7,9,12,16,21,27,34,44,58,75,100,140,190,240,340],
       (s,x)=>[xAt(s)+x,height(s,x),-s,x/5,s/5]);
     rails(chunk,lo,hi,0);
     const trees=[];
     for(let i=0;i<167;i++){
       const s=lo+rand()*sectionSize,x=(i%2?1:-1)*(6+pow(rand(),1.55)*144);
       const y=height(s,x);
-      const under=mountain?bridge(s)>.2:y<-3;
+      const under=mountain?bridge(s)>.2:sea?y<seaLevel+.5||coastAt(s)>0&&y<2.5:y<-3;
       if(under || abs(x)<spread(s)*1.6+6 || x>0 && x<11 || abs(x)<19 && names.some((_,j)=>abs(s-j*length+18)<48))continue;
       if(s<0 && x>0 && x<15)continue;
       if(s>entrance-14 && s<exit+14 && abs(x)<25)continue;
@@ -605,7 +629,7 @@ function alpineWorld(host, names, length, route='valley', flying=false) {
       if(bridge(s)>.01 || inTunnel(s) || side<0&&names.some((_,j)=>abs(s-j*length+24)<33))continue;
       const d=side*(2.19+spread(s)*1.6+pow(rand(),2.1)*8);
       const z=-s-d*sin(yaw(s)),x=xAt(s)+d*cos(yaw(s)),y=height(-z,x-xAt(-z));
-      if(y<yAt(s)-1.6)continue;
+      if(y<yAt(s)-1.6 || sea&&(tubeAt(s)||y<seaLevel+.3))continue;
       const h=.194+rand()*.35,b=.69+rand()*.56;
       treeTemp.position.set(x,y-.133,z);treeTemp.scale.set(h*(1.4+rand()*1.4),h,1);
       treeTemp.rotation.y=rand()*PI;
@@ -673,6 +697,7 @@ function alpineWorld(host, names, length, route='valley', flying=false) {
         village.rotation.y=rand()*PI;house(village,0,0,0,1+rand()*.9);
       }
     }
+    if(sandy)seabed(chunk,lo,hi,rand);
     batch(chunk);batch(wires);chunk.add(wires);
     return {chunk,tufts,shade,wires};
   }
@@ -687,7 +712,7 @@ function alpineWorld(host, names, length, route='valley', flying=false) {
         if(o.isInstancedMesh)o.dispose();
         else if(o.isMesh && o.geometry!==cube && o.geometry!==boulder)o.geometry.dispose();
       });
-      sections.delete(i);
+      sections.delete(i);ocean?.forget(i*sectionSize);
     }
     for(let i=center-10;i<=center+10;i++){
       const lo=i*sectionSize;
@@ -698,7 +723,7 @@ function alpineWorld(host, names, length, route='valley', flying=false) {
       tufts.visible=distance<124&&!snowing;
       shade.visible=distance<158;
       wires.visible=!fork;
-      chunk.visible=distance<480;
+      chunk.visible=distance<(ocean?.under>.5?170:480);
     }
   }
   const stations=[],signals=[],buildings=[],junctions=[];
@@ -1032,6 +1057,14 @@ function alpineWorld(host, names, length, route='valley', flying=false) {
     return Math.hypot((p.x+1)*innerWidth/2-x,(1-p.y)*innerHeight/2-y)<max(70,innerHeight*.14);
   }
 
+  // Sea route: the reef, the glass tube and the sea life live in sea.js.
+  const ocean=sea?createSea({T,scene,camera,draw,paint,flat,mesh,group,box,along,strip,onTrack,xAt,yaw,height,coastAt,localAt,
+    length,names,diveLo,diveHi,seaLevel,sky,sun,sky_light,stars,water,surfaces,concrete,steel,
+    weather:()=>({mood,night,times,fogBase,backgroundBase,densityBase,starsBase})}):null;
+  const sand=ocean?.sand;
+  const seabed=(chunk,lo,hi,rand)=>ocean.seabed(chunk,lo,hi,rand);
+  const underwater=time=>ocean.update(time);
+
   // The cab is mounted to the camera so the controls remain in reach on narrow screens.
   scene.add(camera);
   const cab=group(camera),wiper=group(cab,0,-.35,-.89);
@@ -1145,7 +1178,8 @@ function alpineWorld(host, names, length, route='valley', flying=false) {
       look.set(xAt(s+15,lane)-focus*1.4,2.28,-s-15);
     }else{
       const a=yaw(s,lane), wide=min(zoom,1.35);
-      const inset=smooth(s,entrance-38,entrance-15)*(1-smooth(s,exit+7,exit+26));
+      const inset=max(smooth(s,entrance-38,entrance-15)*(1-smooth(s,exit+7,exit+26)),
+        sea&&s>0&&s<end?smooth(localAt(s),diveLo-45,diveLo-14)*(1-smooth(localAt(s),diveHi+14,diveHi+45)):0);
       const ahead=s+8*wide, offset=5.8-3.34*inset;
       from.set(xAt(ahead,lane)+cos(a)*offset,2.79+wide-inset+bob,-ahead-sin(a)*offset);
       look.set(xAt(s-4,lane),1.94,-s+4);
@@ -1188,7 +1222,8 @@ function alpineWorld(host, names, length, route='valley', flying=false) {
     sky_light.intensity=mood.hemi*(1-darkness*.84);
     headlights.intensity=state.lights?38+170*night+342*darkness:0;
     sun.position.set(center+42,mood.elev+yAt(s),-s-36);sun.target.position.set(center,yAt(s),-s);
-    water.visible=mountain ? s>bridgeLo-92&&s<bridgeHi+64 : s>length-105&&s<2*length+110;
+    if(!sea)water.visible=mountain ? s>bridgeLo-92&&s<bridgeHi+64 : s>length-105&&s<2*length+110;
+    else underwater(time);
     water.material.uniforms.time.value=time*.22;
     renderer.render(scene,camera);
   }
@@ -1201,6 +1236,6 @@ function alpineWorld(host, names, length, route='valley', flying=false) {
     removeEventListener('resize',resize);
     renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();
   }
-  return {route,dispose,lead,grade:s=>yAt(s+1)-yAt(s),render,setLesson,hitPassenger,hitTrack,hitAnimal,inTunnel,advance,setWeather,tunnelAt,animalAt,
+  return {route,dispose,lead,diveAt:sea?diveLo:null,grade:s=>yAt(s+1)-yAt(s),render,setLesson,hitPassenger,hitTrack,hitAnimal,inTunnel,advance,setWeather,tunnelAt,animalAt,
     hitControl:interior.hit};
 }
