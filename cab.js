@@ -76,7 +76,7 @@ function createCab(kit,scene,camera) {
   batch(room);
   const keys=[
     ['lights','LIGHTS',0xf8cf43],['bell','BELL',0x4288df],['horn','HORN',0xffa01c],
-    ['brake','BRAKE',0xe44337],['slow','SLOW',0xf5b621],['go','GO',0x35b472]
+    ['brake','BRAKE',0xe44337],['coast','COAST',0xf5b621],['go','GO',0x35b472]
   ];
   keys.forEach(([id,text,color],i)=>{
     const x=(i-2.5)*.435+(i<3?-.05:.05),z=-1.77;
@@ -102,11 +102,11 @@ function createCab(kit,scene,camera) {
       ctx.font='bold 34px Arial';ctx.fillStyle='#91d1ec';ctx.fillText('km/h',241,138);
       ctx.fillStyle='#fff';ctx.font='bold 50px Arial';ctx.fillText(spec.name.toUpperCase(),387,86);
       ctx.fillStyle='#ffda47';ctx.font='bold 35px Arial';
-      ctx.fillText((!speed && state.phase==='platform'?'AT PLATFORM':['BRAKE','SLOW','GO'][power])+'    •    LIGHTS '+(lights?'ON':'OFF'),387,146);
+      ctx.fillText((!speed && state.phase==='platform'?'AT PLATFORM':['BRAKE','COAST','GO'][power])+'    •    LIGHTS '+(lights?'ON':'OFF'),387,146);
       display.needsUpdate=true;
-      needles.forEach(h=>h.rotation.z=2.32-km*.0331);
+      needles.forEach(h=>h.rotation.z=2.32-km/dialMax(spec)*4.64);
       for(const o of controls)if(o.material.emissive && o.material!==rubber){
-        o.material.emissiveIntensity=(o.userData.action===['brake','slow','go'][power] || o.userData.action==='lights'&&lights)?.52:.08;
+        o.material.emissiveIntensity=(o.userData.action===['brake','coast','go'][power] || o.userData.action==='lights'&&lights)?.52:.08;
       }
     }
     room.updateMatrixWorld(true);

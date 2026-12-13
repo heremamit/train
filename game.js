@@ -1,7 +1,7 @@
 (() => {
   const $=selector=>document.querySelector(selector);
   const routes={valley:['Pine Valley','Lakeview','High Pass','Summit'],mountain:['Pine Valley','Eagle Ledge','Glacier Gorge','Summit Peak']};
-  const length=300;
+  const length=1200;
   let names=routes.valley;
   const key='alpineRailway.v1';
   const settings={tickets:[],sound:true,speech:true,range:0,train:0,trackMode:'number',coaches:3,time:0,snow:false,route:'valley'};
@@ -59,8 +59,9 @@
     if(!ctx)return;
     const t=ctx.currentTime;
     echo.gain.setTargetAtTime(world?.inTunnel?.(state.s)?1:0,t,.16);
-    wind.gain.setTargetAtTime(v*.014,t,.12);filter.frequency.setTargetAtTime(180+v*23,t,.12);
-    whine.gain.setTargetAtTime(Math.min(.047,v*.005),t,.08);motor.frequency.setTargetAtTime(54+v*5.6,t,.12);
+    // Rumble and wind level off at high speed so a 400 km/h maglev stays pleasant to hear.
+    wind.gain.setTargetAtTime(Math.min(.32,v*.014),t,.12);filter.frequency.setTargetAtTime(180+Math.min(v,60)*23,t,.12);
+    whine.gain.setTargetAtTime(Math.min(.047,v*.005),t,.08);motor.frequency.setTargetAtTime(54+Math.min(v,40)*5.6+Math.max(0,v-40)*2,t,.12);
   }
   function note(hz,duration,volume,delay=0,type='sine'){
     if(!ctx||!settings.sound)return;
@@ -188,7 +189,7 @@
     $('#again').onclick=start;
   };
   $('#help').onclick=()=>{
-    dialog('How to play','<p>Pick a train and how many coaches to pull, then find its platform number.</p><p>Read the signal, then tap the track number or colour you hear to switch rails. If an animal is on the line, toot the horn!</p><p>Pick Mountain in the depot to climb steep tracks over a deep gorge. Turn on the lights before the tunnel. Try day, sunset, night and snow with the buttons on the left.</p><p>At the station, count every passenger, people and animals, and choose the total to earn a ticket.</p>'+action('again','Start ride',true));
+    dialog('How to play','<p>Pick a train and how many coaches to pull, then find its platform number.</p><p>Hold the green pedal to speed up and the red pedal to brake. The train always stops at signals and stations by itself. Read the signal, then tap the track number or colour you hear to switch rails. If an animal is on the line, toot the horn!</p><p>Pick Mountain in the depot to climb steep tracks over a deep gorge. Turn on the lights before the tunnel. Try day, sunset, night and snow with the buttons on the left.</p><p>At the station, count every passenger, people and animals, and choose the total to earn a ticket.</p>'+action('again','Start ride',true));
     $('#again').onclick=start;
   };
   $('#settings').onclick=()=>{
@@ -321,17 +322,26 @@
   function beginLeg(){
     state.s=state.leg*length;state.n=route[state.leg];state.cleared=false;
     state.lane=null;
-    state.marked.clear();state.speed=0;instruments();power(2);
+    state.marked.clear();state.speed=0;instruments();power(1);
     const base=Math.floor((state.n-1)/3)*3;
     state.signal=base+1+(state.n-base+Math.floor(Math.random()*2))%3;
     state.track=base+1+trackOrder[state.leg];
     world.setNumber(state.leg,state.n,state.signal);ask('platform');
   }
+  // power: 0 brake, 1 coast, 2 accelerate. The on-screen pedals work while held; the cab desk buttons latch.
   function power(p){
-    state.power=p;
-    document.querySelectorAll('[data-power]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.power===p));
+    state.power=p;state.idle=0;
+    $('#brakePedal').setAttribute('aria-pressed',p===0);
+    $('#gasPedal').setAttribute('aria-pressed',p===2);
+    if(p===2)nudge('#gasPedal',false);
   }
-  document.querySelectorAll('[data-power]').forEach(b=>b.onclick=()=>power(+b.dataset.power));
+  document.querySelectorAll('[data-pedal]').forEach(b=>{
+    const p=+b.dataset.pedal;
+    b.onpointerdown=e=>{e.preventDefault();power(p);try{b.setPointerCapture(e.pointerId)}catch{}};
+    const release=()=>{if(state.power===p)power(1)};
+    b.onpointerup=release;b.onlostpointercapture=release;b.onpointercancel=release;
+    b.oncontextmenu=e=>e.preventDefault();
+  });
   $('#toot').onclick=horn;
   $('#lights').onclick=headlights;
   $('#sky').onclick=cycleTime;
@@ -417,7 +427,7 @@
     if(action==='bell')return bell();
     if(action==='lights')return headlights();
     if(!cruising())return notice('Find your platform first');
-    power(['brake','slow','go'].indexOf(action));note(370,.09,.065);
+    power(['brake','coast','go'].indexOf(action));note(370,.09,.065);
   };
   function layout(){
     const walking=state.walking;
@@ -544,9 +554,10 @@
     say(kind==='cow'?'Bye bye, cow!':'Bye bye, sheep!');
   }
   function move(){
-    state.view=chosenView;phase('move');power(2);
+    state.view=chosenView;phase('move');power(1);state.autoBrake=false;
     const clear=state.animal?.leg===state.leg&&state.animal.gone&&!state.cleared;
-    notice(state.lane!=null?'Next stop · '+names[state.leg+1]:state.cleared?'Junction ahead':clear?'The line is clear!':settings.route==='mountain'?'Up the mountain we go!':'Off we go!',1.7);
+    notice((state.lane!=null?'Next stop · '+names[state.leg+1]:state.cleared?'Junction ahead':clear?'The line is clear!':settings.route==='mountain'?'Up the mountain we go!':'Off we go!')+' Hold the green pedal',2.4);
+    nudge('#gasPedal',true);state.idleHint=false;
   }
   function award(){
     if(!settings.tickets.includes(state.n))settings.tickets.push(state.n);
@@ -563,21 +574,22 @@
     $('#exit').onclick=home;
   }
   const dial=$('#dial').getContext('2d');
-  let lastSpeed=-1;
+  let lastSpeed='';
   function instruments(){
-    const km=Math.round(state.speed*3.6);
-    if(km===lastSpeed)return;
-    lastSpeed=km;$('#speed strong').textContent=km;
+    const km=Math.round(state.speed*3.6),max=dialMax(train());
+    if(km+'/'+max===lastSpeed)return;
+    lastSpeed=km+'/'+max;$('#speed strong').textContent=km;
     dial.save();dial.translate(200,200);
     dial.fillStyle='#111e25';dial.fillRect(-200,-200,400,400);
     dial.font='bold 25px Arial';dial.textAlign='center';dial.textBaseline='middle';
-    const angle=k=>(k/140*1.5-.75)*Math.PI;
-    for(let k=0;k<=140;k+=2){
+    const angle=k=>(k/max*1.5-.75)*Math.PI;
+    const tick=max>200?5:2,major=max>200?50:20;
+    for(let k=0;k<=max;k+=tick){
       const a=angle(k);
       dial.save();dial.rotate(a);
-      dial.fillStyle=k>110?'#ff7549':'#daf6f3';
-      dial.fillRect(-2,-174,4,k%10?11:22);dial.restore();
-      if(!(k%20)){
+      dial.fillStyle=k>max*.8?'#ff7549':'#daf6f3';
+      dial.fillRect(-2,-174,4,k%(major/2)?11:22);dial.restore();
+      if(!(k%major)){
         dial.fillStyle='#deedee';dial.fillText(k,126*Math.sin(a),-126*Math.cos(a));
       }
     }
@@ -589,16 +601,34 @@
   function travel(dt){
     const herd=state.animal?.leg===state.leg&&!state.animal.gone;
     const stop=herd?'animal':!state.cleared?'signal':state.lane==null?'track':'count';
-    const target=state.leg*length+{animal:world.animalAt-17,signal:120,track:151,count:length}[stop];
+    const target=state.leg*length+{animal:world.animalAt-17,signal:world.lead+120,track:world.lead+151,count:length}[stop];
     if(!state.lights&&!state.tunnelHint&&state.s>world.tunnelAt-75&&state.s<world.tunnelAt){
       state.tunnelHint=true;nudge('#lights',true);
       notice('Tunnel ahead! Turn on the lights',3);say('A tunnel is coming. Turn on the lights!');
     }
     const remaining=target-state.s;
-    // Steep mountain grades slow the train a little, like a real climb.
-    const climb=1-Math.min(.35,Math.max(0,world.grade(state.s))*2.5);
-    const desired=Math.min([0,8,train().speed/3.6*climb][state.power],Math.sqrt(2*3.5*remaining));
-    const v=state.speed+Math.max(-4.5*dt,Math.min(3.1*dt,desired-state.speed));
+    // The accelerator pulls harder at low speed and fades towards the train's top speed.
+    // Climbing a mountain grade holds the train back; coasting slowly loses speed.
+    const top=train().speed/3.6,grade=world.grade(state.s),v0=state.speed;
+    const acc=state.power===2?pullFor(train())*Math.pow(Math.max(0,1-v0/top),.3)-grade*5
+      :state.power===0?-6.5:-.18-grade*5;
+    let v=Math.max(0,Math.min(top,v0+acc*dt));
+    // Automatic braking always stops the train at its next stop.
+    const limit=Math.sqrt(2*8*Math.max(0,remaining))+.4;
+    if(v>limit){
+      v=Math.max(limit,v0-12*dt);
+      if(v0>12&&!state.autoBrake){
+        state.autoBrake=true;
+        notice({animal:'Animal ahead! Slowing down',signal:'Signal ahead! Slowing down',track:'Junction ahead! Slowing down',count:'Station ahead! Slowing down'}[stop],2);
+      }
+    }
+    if(v<.3&&state.power!==2){
+      state.idle=(state.idle||0)+dt;
+      if(state.idle>5&&!state.idleHint){
+        state.idleHint=true;nudge('#gasPedal',true);
+        notice('Hold the green pedal to go!',2.5);say('Press the green pedal to go!');
+      }
+    }
     const prev=state.s;
     state.s=world.advance(prev,(state.speed+v)*.5*dt,state.lane);
     state.speed=v;
@@ -661,8 +691,15 @@
     else if(k==='m')toggleSnow();
     else if(k==='c')switchView();
     else if(cruising()){
-      if(k==='arrowup')power(Math.min(2,state.power+1));
-      if(k==='arrowdown')power(Math.max(0,state.power-1));
+      if(k==='arrowup'||k==='w'){e.preventDefault();power(2)}
+      if(k==='arrowdown'||k==='s'){e.preventDefault();power(0)}
     }
+  });
+  // Arrow keys work like the pedals: hold to accelerate or brake, release to coast.
+  addEventListener('keyup',e=>{
+    const k=e.key.toLowerCase();
+    if(state.walking)return;
+    if((k==='arrowup'||k==='w')&&state.power===2)power(1);
+    if((k==='arrowdown'||k==='s')&&state.power===0)power(1);
   });
 })();

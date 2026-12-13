@@ -5,12 +5,12 @@
 ## Your first ride
 
 1. Select **Start ride**, choose one of 12 trains, pick 1, 2 or 3 coaches and press **Drive this train**. The fleet has an electric express, steam engine, bullet train, diesel, metro, tram, snowplough, maglev, rescue train, cog railway, rainbow toy train and double-decker. Each has its own body, maximum speed and horn, whistle, bell, chime or siren.
-2. Match the platform number to depart. Try Go, Slow and Brake. The train automatically stops at signals, junctions and stations.
+2. Match the platform number to depart. Hold the green **Go** pedal to accelerate and the red **Brake** pedal to slow down; let go of both to coast. Each train has a real top speed, from 70 km/h for the cog railway to 430 km/h for the maglev, and the speedometer scales to match. Each leg is 1.2 km long with a winding run before the stops. The train still slows down by itself for animals, signals, junctions and stations.
 3. On one of the first two legs a cow or a flock of sheep stands on the line. Toot the horn to send them back to the meadow.
 4. Read the signal number. At the junction the three tracks have red, blue and green signs. Listen for the requested track or read the prompt. Tap its sign above the rails or pick the matching button below. Your train follows that branch until the tracks rejoin.
 5. Count passengers and pick the total. People, dogs, cats, bunnies, penguins and a panda wait on the platform, and every one counts. Tap each passenger to mark them as you count. A wrong answer keeps the question open for another try. Finish all three legs to reach Summit. In daylight the headlights start off, so remember to switch them on when the game warns you about the summit tunnel.
 
-**Mountain mode:** pick **Route · Mountain** in the depot (or in Settings) for a steeper ride. The track climbs about 60 m past Eagle Ledge and Glacier Gorge to Summit Peak, with a rock wall on one side, a long drop on the other, a tall viaduct over a river gorge and snowy peaks. Trains slow down a little on the steepest grades.
+**Mountain mode:** pick **Route · Mountain** in the depot (or in Settings) for a steeper ride. The track climbs about 135 m past Eagle Ledge and Glacier Gorge to Summit Peak, with a rock wall on one side, a long drop on the other, a tall viaduct over a river gorge and snowy peaks. Climbing holds trains back, so slow engines feel the grade.
 
 While driving, the buttons on the left switch the headlights, ring the bell, change between day, sunset and night, and turn snow on or off.
 
@@ -18,13 +18,13 @@ While driving, the buttons on the left switch the headlights, ring the bell, cha
 
 ## Inside the engine
 
-Tap **Walk** before leaving the platform or while driving. Drag to look around and hold the on-screen arrows to move. The desk has lights, a bell and a horn. Once you depart, its Brake, Slow and Go buttons control the moving train. Brake to spend more time exploring. Use **Look ahead** to face the windshield, or **Exit walk** to return to your previous view. The game brings the next question into view automatically when the train stops.
+Tap **Walk** before leaving the platform or while driving. Drag to look around and hold the on-screen arrows to move. The desk has lights, a bell and a horn. Once you depart, its Brake, Coast and Go buttons control the moving train and stay set until you press another. Brake to spend more time exploring. Use **Look ahead** to face the windshield, or **Exit walk** to return to your previous view. The game brings the next question into view automatically when the train stops.
 
 | Keyboard | Action |
 | --- | --- |
 | Left and right arrows in train selection | Preview another train |
 | 1 through 9 | Choose a number |
-| Up or down arrow while driving | Raise or lower the speed setting |
+| Hold up or down arrow (or W, S) while driving | Accelerator or brake pedal |
 | E | Enter or leave the engine interior |
 | W, A, S, D in walk mode | Move forward, left, backward or right |
 | Arrow keys in walk mode | Look around |

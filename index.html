@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0c2235">
 <title>Number Express • Alpine Railway</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 <script>
   // Chrome blocks local image files as WebGL textures when opened directly from Finder.
   if(location.protocol==='file:'){
@@ -17,10 +17,10 @@
   }
 </script>
 <script defer src="assets/three-kit.js"></script>
-<script defer src="trains.js?v=7"></script>
-<script defer src="cab.js?v=7"></script>
-<script defer src="world.js?v=7"></script>
-<script defer src="game.js?v=7"></script>
+<script defer src="trains.js?v=8"></script>
+<script defer src="cab.js?v=8"></script>
+<script defer src="world.js?v=8"></script>
+<script defer src="game.js?v=8"></script>
 </head>
 <body>
 <svg aria-hidden="true" style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg">
@@ -102,8 +102,9 @@
     <div id="choices"></div>
   </div>
   <div id="drive" hidden>
+    <button class="pedal" id="brakePedal" data-pedal="0" aria-label="Brake pedal (hold, or hold the down arrow)" aria-pressed="false"><i></i><span>Brake</span></button>
     <div id="speed"><strong>0</strong> km/h</div>
-    <div id="throttle"><button data-power="0">Brake</button><button data-power="1">Slow</button><button data-power="2">Go</button></div>
+    <button class="pedal" id="gasPedal" data-pedal="2" aria-label="Accelerator pedal (hold, or hold the up arrow)" aria-pressed="false"><i></i><span>Go</span></button>
   </div>
   <div id="extras" hidden>
     <button class="round" id="lights" title="Headlights (L)" aria-label="Headlights" aria-pressed="true"><svg><use href="#lampIcon"/></svg></button>

@@ -261,3 +261,22 @@ body.playing #settings{display:none}
  #fleet{grid-row:2/span 2}
  #options,#driveTrain{grid-column:2}
 }
+
+/* Brake and accelerator pedals. Hold to use, release to coast. */
+#drive{align-items:flex-end;gap:16px}
+#drive #speed{align-self:center}
+.pedal{position:relative;flex-direction:column;justify-content:flex-end;width:84px;height:118px;padding-bottom:9px;border-radius:18px 18px 26px 26px;background:linear-gradient(#3d4954,#1b242c);border:2px solid #ffffff45;box-shadow:0 7px 0 #0a1117,0 12px 26px #0007;transform-origin:50% 100%;touch-action:none;-webkit-touch-callout:none}
+.pedal i{position:absolute;inset:11px 11px 34px;border-radius:11px;background:repeating-linear-gradient(0deg,#ffffff2e 0 5px,transparent 5px 11px),var(--pc);box-shadow:inset 0 -3px 0 #0003}
+.pedal span{font-size:15px;letter-spacing:.05em;text-transform:uppercase}
+#brakePedal{--pc:linear-gradient(#ff5d4f,#c22a1f)}
+#gasPedal{--pc:linear-gradient(#55e290,#1b984d);height:134px}
+.pedal:hover{transform:none;filter:brightness(1.08)}
+.pedal:active,.pedal[aria-pressed=true]{transform:perspective(320px) rotateX(26deg) translateY(4px);box-shadow:0 2px 0 #0a1117,0 6px 14px #0006;filter:brightness(1.18)}
+#gasPedal.nudge{color:white}
+@media(max-width:800px),(max-height:600px){
+ #drive{gap:10px}
+ .pedal{width:62px;height:88px;border-radius:14px 14px 20px 20px;padding-bottom:6px}
+ #gasPedal{height:100px}
+ .pedal i{inset:8px 8px 26px;border-radius:8px}
+ .pedal span{font-size:12px}
+}

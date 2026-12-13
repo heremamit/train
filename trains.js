@@ -1,20 +1,25 @@
-// Speeds in km/h. The coach coupling positions stay the same for every engine.
+// Top speeds in km/h. The coach coupling positions stay the same for every engine.
 // model picks the body builder below, horn picks the sound and coaches optionally paints each coach.
 const trains = [
-  {name:'Alpine Express',type:'Electric',model:'electric',icon:'electric',color:0xd72024,trim:0xfff1d6,speed:76,tone:246,horn:'horn'},
-  {name:'Pine Valley Flyer',type:'Steam',model:'steam',icon:'steam',color:0x136047,trim:0xffbd47,speed:54,tone:493,horn:'whistle',plate:'02'},
-  {name:'Glacier Arrow',type:'Bullet',model:'bullet',icon:'bullet',color:0xe4eef6,trim:0x176add,speed:100,tone:370,horn:'horn'},
-  {name:'Canyon Chief',type:'Diesel',model:'diesel',icon:'diesel',color:0x1f7a3a,trim:0xffc93c,speed:68,tone:174,horn:'horn'},
-  {name:'Midnight Metro',type:'Metro',model:'metro',icon:'metro',color:0x1455a6,trim:0x83eaff,speed:86,tone:311,horn:'horn'},
-  {name:'Golden Belle',type:'Tram',model:'tram',icon:'tram',color:0xffba24,trim:0x832d18,speed:48,tone:659,horn:'bell'},
-  {name:'Snow Bear',type:'Snowplow',model:'plough',icon:'plough',color:0xffc61a,trim:0x1d232a,speed:50,tone:196,horn:'horn'},
-  {name:'Comet Glide',type:'Maglev',model:'maglev',icon:'maglev',color:0xf3f5fb,trim:0x8a4dff,speed:120,tone:523,horn:'chime'},
-  {name:'Rescue Ranger',type:'Rescue',model:'rescue',icon:'rescue',color:0xe3261d,trim:0xffffff,speed:82,tone:620,horn:'siren'},
-  {name:'Summit Goat',type:'Cog rail',model:'rack',icon:'rack',color:0x2f9e4a,trim:0xfff3d2,speed:40,tone:220,horn:'horn'},
-  {name:'Rainbow Puffer',type:'Toy',model:'steam',icon:'toy',color:0x8a3fd9,trim:0xffd43b,speed:46,tone:587,horn:'whistle',plate:'11',
+  {name:'Alpine Express',type:'Electric',model:'electric',icon:'electric',color:0xd72024,trim:0xfff1d6,speed:200,tone:246,horn:'horn'},
+  {name:'Pine Valley Flyer',type:'Steam',model:'steam',icon:'steam',color:0x136047,trim:0xffbd47,speed:140,tone:493,horn:'whistle',plate:'02'},
+  {name:'Glacier Arrow',type:'Bullet',model:'bullet',icon:'bullet',color:0xe4eef6,trim:0x176add,speed:320,tone:370,horn:'horn'},
+  {name:'Canyon Chief',type:'Diesel',model:'diesel',icon:'diesel',color:0x1f7a3a,trim:0xffc93c,speed:160,tone:174,horn:'horn'},
+  {name:'Midnight Metro',type:'Metro',model:'metro',icon:'metro',color:0x1455a6,trim:0x83eaff,speed:120,tone:311,horn:'horn'},
+  {name:'Golden Belle',type:'Tram',model:'tram',icon:'tram',color:0xffba24,trim:0x832d18,speed:80,tone:659,horn:'bell'},
+  {name:'Snow Bear',type:'Snowplow',model:'plough',icon:'plough',color:0xffc61a,trim:0x1d232a,speed:110,tone:196,horn:'horn'},
+  {name:'Comet Glide',type:'Maglev',model:'maglev',icon:'maglev',color:0xf3f5fb,trim:0x8a4dff,speed:430,tone:523,horn:'chime'},
+  {name:'Rescue Ranger',type:'Rescue',model:'rescue',icon:'rescue',color:0xe3261d,trim:0xffffff,speed:220,tone:620,horn:'siren'},
+  {name:'Summit Goat',type:'Cog rail',model:'rack',icon:'rack',color:0x2f9e4a,trim:0xfff3d2,speed:70,tone:220,horn:'horn'},
+  {name:'Rainbow Puffer',type:'Toy',model:'steam',icon:'toy',color:0x8a3fd9,trim:0xffd43b,speed:100,tone:587,horn:'whistle',plate:'11',
     coaches:[0xff4b4b,0xffa81c,0x2fbf71]},
-  {name:'Sky Double',type:'Double-deck',model:'double',icon:'double',color:0x0f8f9a,trim:0xfff08a,speed:72,tone:277,horn:'horn'}
+  {name:'Sky Double',type:'Double-deck',model:'double',icon:'double',color:0x0f8f9a,trim:0xfff08a,speed:180,tone:277,horn:'horn'}
 ];
+
+// Speedometers scale to the train: 0–140 for slow engines, up to 450 for the maglev.
+const dialMax=spec=>Math.max(140,Math.ceil(spec.speed/50)*50);
+// Pulling power in m/s². Faster trains also pick up speed faster.
+const pullFor=spec=>1.8+spec.speed/70;
 
 function buildEngines(kit,engine,original,coaches,trim){
   const {T,group,box,mesh,beam,oval,paint,flat,label,shell,glow,batch,iron,steel,dark,rubber,glass,cream,red,chalk}=kit;
@@ -104,7 +109,7 @@ function buildEngines(kit,engine,original,coaches,trim){
         }
         puffs.forEach((p,i)=>{
           const t=(time*.57+i/puffs.length)%1;
-          p.position.set(Math.sin(i*14+t*2)*t*.67,4.34+3.9*t,-5.4+t*(1.3+speed*.64));
+          p.position.set(Math.sin(i*14+t*2)*t*.67,4.34+3.9*t,-5.4+t*(1.3+Math.min(speed,15)*.64));
           p.scale.setScalar(.2+.83*t);p.material.opacity=p.userData.opacity*(1-t);
         });
       };
