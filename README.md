@@ -14,15 +14,15 @@ In **Settings**, choose a group of three or leave **Auto** selected to practice 
 
 ## Your first flight
 
-1. Choose **Flight**, pick a subject and tap **Start flight**. Try Alpine Air, a passenger airliner, Valley Hopper, a twin prop, or Silver Swift, a jet. Pick the Valley or Mountain route and tap **Fly this plane**.
-2. Match the gate sign to depart. Hold **Thrust** to speed up or **Slow** to slow down. Release both to cruise. Takeoff, turns and landing are automatic. Tap the camera to cycle through outside, wing and cockpit views.
-3. Match the sky sign, then tap the requested runway sign or its button. The plane banks toward your runway and lands there. In **Settings**, you can also choose runways by colour or turn on free choice.
+1. Choose **Flight**, pick a subject and tap **Start flight**. Choose Alpine Air (850 km/h), Valley Hopper (540 km/h) or Silver Swift (960 km/h). Pick the Valley or Mountain route and tap **Fly this plane**.
+2. Match the gate sign to depart. Hold **Thrust** to speed up or **Slow** to slow down. Release both to cruise. Each flight covers 9 km, for a total of 27 km across three legs. Takeoff, turns and landing are automatic. Tap the camera to cycle through outside, wing and cockpit views.
+3. Match the sky sign halfway through your flight. On approach, tap the requested runway sign or its button. The plane banks toward your runway and lands there. In **Settings**, you can also choose runways by colour or turn on free choice.
 4. Count the passengers or find the passenger with the requested letter. You can retry any missed question. Collect a ticket at each stop and finish all three flights to complete the route.
 
 ## Your first train ride
 
 1. Select **Start ride**, choose one of 12 trains, pick 1, 2 or 3 coaches and press **Drive this train**. The fleet has an electric express, steam engine, bullet train, diesel, metro, tram, snowplough, maglev, rescue train, cog railway, rainbow toy train and double-decker. Each has its own body, maximum speed and horn, whistle, bell, chime or siren.
-2. Match the platform sign to depart. Hold the green **Go** pedal to accelerate and the red **Brake** pedal to slow down; let go of both to coast. Each train has a real top speed, from 70 km/h for the cog railway to 430 km/h for the maglev, and the speedometer scales to match. Each leg is 1.2 km long with a winding run before the stops. The train still slows down by itself for animals, signals, junctions and stations.
+2. Match the platform sign to depart. Hold the green **Go** pedal to accelerate and the red **Brake** pedal to slow down; let go of both to coast. Top speeds range from 100 km/h for the cog railway to 600 km/h for the maglev. Hold **Go** on the open line to reach top speed. Each leg is 1.2 km long with a winding run before the stops. The train still slows down by itself for animals, signals, junctions and stations.
 3. On one of the first two legs a cow or a flock of sheep stands on the line. Toot the horn to send them back to the meadow.
 4. Read the signal. At the junction the three tracks have red, blue and green signs. Listen for the requested track or read the prompt. Tap its sign above the rails or pick the matching button below. Your train follows that branch until the tracks rejoin.
 5. In letter modes, find the matching passenger. In Numbers, count passengers and pick the total. People, dogs, cats, bunnies, penguins and a panda wait on the platform, and every one counts. Tap each passenger to mark them as you count. A wrong answer keeps the question open for another try. Finish all three legs to reach Summit. In daylight the headlights start off, so remember to switch them on when the game warns you about the summit tunnel.

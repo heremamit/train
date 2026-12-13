@@ -1,12 +1,20 @@
 // Scenic flights share the lesson items, passengers and weather with the railway.
 const aircraft=[
-  {name:'Alpine Air',type:'Airliner',color:0xe6232b,speed:360,span:11.8},
-  {name:'Valley Hopper',type:'Twin prop',color:0xf79d12,speed:250,span:10.2,prop:true},
-  {name:'Silver Swift',type:'Sky jet',color:0x1263cc,speed:440,span:9.3,rear:true}
+  {name:'Alpine Air',type:'Airliner',color:0xe6232b,speed:850,span:11.8},
+  {name:'Valley Hopper',type:'Twin prop',color:0xf79d12,speed:540,span:10.2,prop:true},
+  {name:'Silver Swift',type:'Sky jet',color:0x1263cc,speed:960,span:9.3,rear:true}
 ];
-const flightStops={signal:415,track:685};
-const flightHeight=(d,route)=>(route==='mountain'?115:84)*
-  RailKit.THREE.MathUtils.smoothstep(d,117,470)*(1-RailKit.THREE.MathUtils.smoothstep(d,615,1060));
+// Distances in metres from the departure gate. Anchor the approach to the
+// destination so changing cruise length never moves touchdown off the runway.
+const flightLength=9000;
+const flightStops={takeoff:117,signal:flightLength/2,track:flightLength-515,touchdown:flightLength-140};
+function flightHeight(d,route){
+  const smooth=RailKit.THREE.MathUtils.smoothstep;
+  const approach=route==='mountain'?115:84;
+  const climb=smooth(d,flightStops.takeoff,470)*(1-smooth(d,flightLength-585,flightStops.touchdown));
+  const cruise=smooth(d,470,1800)*(1-smooth(d,flightLength-2000,flightLength-585));
+  return approach*climb+(route==='mountain'?110:75)*cruise;
+}
 
 function buildPlane(kit,spec){
   const {T,scene,group,mesh,box,oval,beam,paint,flat,enamel,draw,glass,steel,iron,dark,rubber,chalk,batch}=kit;
@@ -127,7 +135,7 @@ function buildPlane(kit,spec){
     const dt=Math.min(.1,time-last);last=time;
     door.position.z=boarding?.985:0;
     light.color.set(on?0xfff9be:0x8996a2);
-    const lift=T.MathUtils.smoothstep(d,139,195)*(1-T.MathUtils.smoothstep(d,902,975));
+    const lift=T.MathUtils.smoothstep(d,139,195)*(1-T.MathUtils.smoothstep(d,flightLength-350,flightLength-210));
     gear.visible=lift<1;gear.position.y=lift*1.63;
     if(speed>0)for(const fan of fans)fan.rotation.z+=dt*(prop?9:4)+dt*speed*.6;
   }};
@@ -138,7 +146,7 @@ function flightWorld(kit,names,length,route){
     group,box,mesh,beam,oval,batch,steel,dark,rubber,cream,chalk,navy,yellow,label,lessonSign,trackSign,
     chooseRiders,placeRiders,hitPassenger,rand,snowfall,setWeather,dispose}=kit;
   const {PI,sin,cos,min,max,abs}=Math, smooth=T.MathUtils.smoothstep,V=T.Vector3;
-  const mountain=route==='mountain',end=length*3,spacing=46;
+  const mountain=route==='mountain',end=length*(names.length-1),spacing=46;
   const fleet=aircraft.map(spec=>buildPlane(kit,spec));
   // Fade the upper edge of the panorama into the open sky on steep climbs.
   sky.material.onBeforeCompile=shader=>{
@@ -221,17 +229,22 @@ function flightWorld(kit,names,length,route){
   // Contoured valley floor and forest belts leave a clear approach to each airport.
   const terrain=(x,s)=>{
     const d=abs(s-length*Math.round(s/length));
-    const hills=smooth(abs(x),105,335)*(mountain?124:54)*(1+.35*sin(.029*s+.036*x)+.17*sin(.06*s-.051*x));
+    const ridge=1+.48*sin(.004*s+.005*x)+.23*sin(.011*s-.009*x);
+    const hills=smooth(abs(x),105,335)*(mountain?170:86)*(ridge+.24*sin(.029*s+.036*x)+.12*sin(.06*s-.051*x));
     return -.28+hills+smooth(d,245,400)*(sin(s*.039)*3+sin(x*.057)*2-14);
   };
+  // Only draw nearby terrain, woods and villages, including in lake reflections.
+  const sections=[];
   for(let base=-600;base<end+600;base+=300){
+    const section=group(scene);
+    sections.push({section,center:base+150});
     const geo=new T.PlaneGeometry(1650,300,160,40).rotateX(-PI/2);
     const pos=geo.attributes.position,uv=geo.attributes.uv;
     for(let i=0;i<pos.count;i++){
       const x=pos.getX(i),s=base+150-pos.getZ(i);
       pos.setY(i,terrain(x,s));pos.setZ(i,-s);uv.setXY(i,x/10,s/10);
     }
-    geo.computeVertexNormals();mesh(scene,geo,ground,0,0,0,false);
+    geo.computeVertexNormals();mesh(section,geo,ground,0,0,0,false);
     const spruce=new T.PlaneGeometry(1,1).translate(0,.5,0),obj=new T.Object3D();
     const woods=new T.InstancedMesh(spruce,pine,1800);
     let count=0;
@@ -245,8 +258,8 @@ function flightWorld(kit,names,length,route){
         woods.setColorAt(count++,new T.Color().setScalar(.58+rand()*.55));
       }
     }
-    woods.count=count;scene.add(woods);
-    const village=group(scene);
+    woods.count=count;section.add(woods);
+    const village=group(section);
     for(let j=0;j<28;j++){
       const x=(j%2?1:-1)*(115+rand()*56),s=base+300*rand(),y=terrain(x,s);
       if(y<-6&&base>=length&&base<length*2)continue;
@@ -336,7 +349,14 @@ function flightWorld(kit,names,length,route){
     const depot=phase==='depot',parked=phase==='platform'||phase==='depart',boarding=phase==='count'||phase==='boarding';
     const scan=phase==='signal'||phase==='green',fork=phase==='track'||phase==='switched';
     const d=depot?0:s-leg*length,startZ=-leg*length;
-    const path=t=>spacing*((state.departureLane||0)*(1-smooth(t,175,410))+(lane||0)*smooth(t,702,946));
+    // Two broad S-turns, straightening at the sky sign and on final approach.
+    const path=t=>{
+      const u=smooth(t,540,flightStops.signal-240)-smooth(t,flightStops.signal+240,length-850);
+      const bend=(leg===1?-105:95)*sin(2*PI*u);
+      const depart=(state.departureLane||0)*(1-smooth(t,175,480));
+      const land=(lane||0)*smooth(t,flightStops.track+17,length-254);
+      return bend+spacing*(depart+land);
+    };
     const altitude=t=>flightHeight(t,route);
     const x=path(d),y=altitude(d),z=startZ-d;
     const jet=fleet[plane].plane;
@@ -349,7 +369,9 @@ function flightWorld(kit,names,length,route){
     jet.rotation.z=state.reduced?0:Math.max(-.37,min(.37,(path(d)*2-path(d+12)-path(d-12))*.48));
     contact.position.set(x,.026,z);contact.visible=y<6;contact.material.opacity=.62*(1-y/6);
     gate.visible=parked;gate.position.set(x-9,0,z-7);gate.rotation.y=PI-.42;
-    tower.position.set(path(450),altitude(450),startZ-450);tower.visible=d>310&&d<431&&!state.cleared;
+    const marker=flightStops.signal+35;
+    tower.position.set(path(marker),altitude(marker),startZ-marker);
+    tower.visible=d>marker-750&&d<marker&&!state.cleared;
     approaches.visible=fork;approaches.position.set(0,y+2,z-126);
     const {compact,rows}=placeRiders(state,time,x-1.17,.018,z-5.84);
     const aspect=camera.aspect;
@@ -402,6 +424,7 @@ function flightWorld(kit,names,length,route){
     light.position.set(x,y+2,z-9.9);light.target.position.set(x,0,z-40);
     light.intensity=lights?620:0;
     water.visible=leg===1&&!depot;water.material.uniforms.time.value=time*.24;
+    for(const {section,center} of sections)section.visible=abs(center+camera.position.z)<1650;
     renderer.render(scene,camera);
   }
   return {route,flying:true,dispose,render,setWeather,setLesson,hitPassenger,hitTrack};

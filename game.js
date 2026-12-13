@@ -1,7 +1,8 @@
 (() => {
   const $=selector=>document.querySelector(selector);
   const routes={valley:['Pine Valley','Lakeview','High Pass','Summit'],mountain:['Pine Valley','Eagle Ledge','Glacier Gorge','Summit Peak']};
-  const length=1200;
+  const trainLength=1200;
+  let length=trainLength;
   let names=routes.valley;
   const key='alpineRailway.v1';
   const settings={ride:'train',plane:0,subject:'numbers',english:{tickets:[],range:0},hindi:{tickets:[],range:0},tickets:[],sound:true,speech:true,range:0,train:0,trackMode:'number',coaches:3,time:0,snow:false,route:'valley'};
@@ -38,6 +39,7 @@
   function setRide(ride){
     settings.ride=ride;
     const fly=flying();
+    length=fly?flightLength:trainLength;
     document.body.classList.toggle('flying',fly);
     document.querySelectorAll('[data-ride]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ride===ride));
     $('.brand b').textContent=fly?'Alpine Air':'Alpine Railway';
@@ -119,13 +121,13 @@
     const t=ctx.currentTime;
     echo.gain.setTargetAtTime(world?.inTunnel?.(state.s)?1:0,t,.16);
     if(flying()){
-      const power=Math.min(1,v/75);
+      const power=Math.min(1,v*3.6/vehicle().speed);
       wind.gain.setTargetAtTime(power*.26,t,.25);filter.frequency.setTargetAtTime(400+power*1400,t,.2);
       whine.gain.setTargetAtTime(power*.043,t,.26);
       motor.frequency.setTargetAtTime((vehicle()?.prop?47:126)*(1+power*1.4),t,.29);
       return;
     }
-    // Rumble and wind level off at high speed so a 400 km/h maglev stays pleasant to hear.
+    // Rumble and wind level off at high speed so the maglev stays pleasant to hear.
     wind.gain.setTargetAtTime(Math.min(.32,v*.014),t,.12);filter.frequency.setTargetAtTime(180+Math.min(v,60)*23,t,.12);
     whine.gain.setTargetAtTime(Math.min(.047,v*.005),t,.08);motor.frequency.setTargetAtTime(54+Math.min(v,40)*5.6+Math.max(0,v-40)*2,t,.12);
   }
@@ -358,7 +360,7 @@
     if(flying())state.plane=i;else state.train=i;
     const choice=options[i];
     $('#engineName').textContent=choice.name;
-    $('#engineInfo').textContent=choice.type+'  ·  '+choice.speed+' km/h';
+    $('#engineInfo').textContent=choice.type+'  ·  '+choice.speed+' km/h'+(flying()?'  ·  '+length/1000+' km':'');
     $('#fleet').querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',j===i));
     note(440+24*i,.1,.05);
   }
@@ -710,7 +712,7 @@
     dial.fillStyle='#111e25';dial.fillRect(-200,-200,400,400);
     dial.font='bold 25px Arial';dial.textAlign='center';dial.textBaseline='middle';
     const angle=k=>(k/max*1.5-.75)*Math.PI;
-    const tick=max>200?5:2,major=max>200?50:20;
+    const tick=max>500?10:max>200?5:2,major=max>500?100:max>200?50:20;
     for(let k=0;k<=max;k+=tick){
       const a=angle(k);
       dial.save();dial.rotate(a);
@@ -733,11 +735,11 @@
     const cruise=maxSpeed*[.38,.67,1][state.power];
     const target=Math.min(cruise,Math.sqrt(2*12*(length-d)));
     const before=state.speed;
-    state.speed+=clamp(target-before,-15*dt,10*dt);
+    state.speed+=clamp(target-before,-15*dt,13*dt);
     const next=Math.min(limit,d+dt*(before+state.speed)/2);
     state.s=state.leg*length+next;
-    if(d<117&&next>=117)notice('Takeoff!',1.1);
-    if(d<1060&&next>=1060){air(.63,.28,290);notice('Touchdown!',1.3)}
+    if(d<flightStops.takeoff&&next>=flightStops.takeoff)notice('Takeoff!',1.1);
+    if(d<flightStops.touchdown&&next>=flightStops.touchdown){air(.63,.28,290);notice('Touchdown!',1.3)}
     if(limit-next<.025){
       state.s=state.leg*length+limit;
       if(stop==='count')state.speed=0;
@@ -748,8 +750,8 @@
   }
   function travel(dt){
     if(flying())return fly(dt);
-    const herd=state.animal?.leg===state.leg&&!state.animal.gone;
-    const stop=herd?'animal':!state.cleared?'signal':state.lane==null?'track':'count';
+    const herd=state.animal?.leg===state.leg?state.animal:null;
+    const stop=herd&&!herd.gone?'animal':!state.cleared?'signal':state.lane==null?'track':'count';
     const target=state.leg*length+{animal:world.animalAt-17,signal:world.lead+120,track:world.lead+151,count:length}[stop];
     if(!state.lights&&!state.tunnelHint&&state.s>world.tunnelAt-75&&state.s<world.tunnelAt){
       state.tunnelHint=true;nudge('#lights',true);
@@ -759,13 +761,14 @@
     // The accelerator pulls harder at low speed and fades towards the train's top speed.
     // Climbing a mountain grade holds the train back; coasting slowly loses speed.
     const top=vehicle().speed/3.6,grade=world.grade(state.s),v0=state.speed;
-    const acc=state.power===2?pullFor(vehicle())*Math.pow(Math.max(0,1-v0/top),.3)-grade*5
-      :state.power===0?-6.5:-.18-grade*5;
+    const {pull,brake}=trainRates(top,!state.cleared&&!herd?.gone);
+    const acc=state.power===2?pull*Math.pow(Math.max(0,1-v0/top),.3)-grade*5
+      :state.power===0?-Math.max(6.5,v0/4):-.18-grade*5;
     let v=Math.max(0,Math.min(top,v0+acc*dt));
     // Automatic braking always stops the train at its next stop.
-    const limit=Math.sqrt(2*8*Math.max(0,remaining))+.4;
+    const limit=Math.sqrt(2*brake*Math.max(0,remaining))+.4;
     if(v>limit){
-      v=Math.max(limit,v0-12*dt);
+      v=Math.max(limit,v0-1.5*brake*dt);
       if(v0>12&&!state.autoBrake){
         state.autoBrake=true;
         notice({animal:'Animal ahead! Slowing down',signal:'Signal ahead! Slowing down',track:'Junction ahead! Slowing down',count:'Station ahead! Slowing down'}[stop],2);
@@ -811,7 +814,9 @@
     else if(state.phase==='shoo'&&state.elapsed>2.4){state.animal.gone=true;move()}
     const local=inDepot()?0:state.s-state.leg*length;
     $('#progress').style.width=(100*local/length)+'%';
-    $('#distance').textContent=local===0?'':local>=length?'Arrived':Math.ceil(length-local)+' m';
+    const left=length-local;
+    $('#distance').textContent=local===0?'':left<=0?'Arrived':
+      flying()&&left>=1000?(left/1000).toFixed(1)+' km':Math.ceil(left)+' m';
     world.render(state,clock);
   }
   addEventListener('resize',()=>requestAnimationFrame(()=>{
