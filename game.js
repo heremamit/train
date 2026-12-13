@@ -1,7 +1,7 @@
 (() => {
   const $=selector=>document.querySelector(selector);
   const routes={valley:['Pine Valley','Lakeview','High Pass','Summit'],mountain:['Pine Valley','Eagle Ledge','Glacier Gorge','Summit Peak']};
-  const trainLength=1200;
+  const trainLength=6000;
   let length=trainLength;
   let names=routes.valley;
   const key='alpineRailway.v1';
@@ -360,7 +360,7 @@
     if(flying())state.plane=i;else state.train=i;
     const choice=options[i];
     $('#engineName').textContent=choice.name;
-    $('#engineInfo').textContent=choice.type+'  ·  '+choice.speed+' km/h'+(flying()?'  ·  '+length/1000+' km':'');
+    $('#engineInfo').textContent=choice.type+'  ·  '+choice.speed+' km/h  ·  '+length/1000+' km';
     $('#fleet').querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',j===i));
     note(440+24*i,.1,.05);
   }
@@ -753,7 +753,7 @@
     const herd=state.animal?.leg===state.leg?state.animal:null;
     const stop=herd&&!herd.gone?'animal':!state.cleared?'signal':state.lane==null?'track':'count';
     const target=state.leg*length+{animal:world.animalAt-17,signal:world.lead+120,track:world.lead+151,count:length}[stop];
-    if(!state.lights&&!state.tunnelHint&&state.s>world.tunnelAt-75&&state.s<world.tunnelAt){
+    if(!state.lights&&!state.tunnelHint&&state.s>world.tunnelAt-Math.max(75,state.speed*6)&&state.s<world.tunnelAt){
       state.tunnelHint=true;nudge('#lights',true);
       notice('Tunnel ahead! Turn on the lights',3);say('A tunnel is coming. Turn on the lights!');
     }
@@ -816,7 +816,7 @@
     $('#progress').style.width=(100*local/length)+'%';
     const left=length-local;
     $('#distance').textContent=local===0?'':left<=0?'Arrived':
-      flying()&&left>=1000?(left/1000).toFixed(1)+' km':Math.ceil(left)+' m';
+      left>=1000?(left/1000).toFixed(1)+' km':Math.ceil(left)+' m';
     world.render(state,clock);
   }
   addEventListener('resize',()=>requestAnimationFrame(()=>{
