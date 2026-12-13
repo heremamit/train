@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0c2235">
 <title>Number Express • Alpine Railway</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 <script>
   // Chrome blocks local image files as WebGL textures when opened directly from Finder.
   if(location.protocol==='file:'){
@@ -17,11 +17,11 @@
   }
 </script>
 <script defer src="assets/three-kit.js"></script>
-<script defer src="scenery.js?v=9"></script>
-<script defer src="trains.js?v=9"></script>
-<script defer src="cab.js?v=9"></script>
-<script defer src="world.js?v=9"></script>
-<script defer src="game.js?v=9"></script>
+<script defer src="scenery.js?v=10"></script>
+<script defer src="trains.js?v=10"></script>
+<script defer src="cab.js?v=10"></script>
+<script defer src="world.js?v=10"></script>
+<script defer src="game.js?v=10"></script>
 </head>
 <body>
 <svg aria-hidden="true" style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg">
@@ -62,8 +62,13 @@
 <main id="home">
   <div class="brand"><span><svg><use href="#train"/></svg></span>Alpine Railway</div>
   <section class="hero">
-    <h1>Number<br><em>Express</em></h1>
-    <p>Drive the train. Collect numbers.</p>
+    <h1><span id="subjectTitle">Number</span><br><em>Express</em></h1>
+    <p id="tagline">Drive the train. Collect numbers.</p>
+    <div id="subjects" role="group" aria-label="Choose what to learn">
+      <button data-subject="numbers" aria-pressed="true"><b>123</b>Numbers</button>
+      <button data-subject="english" aria-pressed="false"><b>ABCD</b>English</button>
+      <button data-subject="hindi" aria-pressed="false" lang="hi" aria-label="हिन्दी अक्षर"><b>अ आ</b>हिन्दी</button>
+    </div>
     <div class="actions">
       <button class="primary" id="start"><svg><use href="#play"/></svg>Start ride</button>
       <button class="glass" id="collection"><svg><use href="#ticket"/></svg>My tickets</button>

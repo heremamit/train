@@ -364,12 +364,25 @@ function alpineWorld(host, names, length, route='valley') {
       ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
       ctx.strokeStyle=fg;ctx.lineWidth=4;ctx.strokeRect(7,7,W-14,H-14);
       ctx.fillStyle=fg;ctx.textAlign='center';ctx.textBaseline='middle';
-      ctx.font='900 138px Arial'; ctx.fillText(text,W/2,H*.54,W*.9);
+      if(/[\u0900-\u097f]/.test(text)){
+        ctx.font='800 134px Devanagari, sans-serif';
+        ctx.textBaseline='alphabetic';
+        const metrics=ctx.measureText(text);
+        const baseline=(H+metrics.actualBoundingBoxAscent-metrics.actualBoundingBoxDescent)/2;
+        ctx.fillText(text,W/2,baseline,W*.84);
+      }else{
+        ctx.font='900 138px Arial';ctx.fillText(text,W/2,H*.54,W*.9);
+      }
     });
     return flat(0xffffff,{map});
   }
   const numberSigns=Array.from({length:9},(_,i)=>label(i+1,1,1,'#ffcc31','#11283b'));
-  // Junction boards are red, blue and green so a child can match a colour or a number.
+  const lessonSigns=new Map(numberSigns.map((m,i)=>[i+1,m]));
+  function lessonSign(item){
+    if(!lessonSigns.has(item))lessonSigns.set(item,label(item,1,1,'#ffcc31','#11283b'));
+    return lessonSigns.get(item);
+  }
+  // Boards keep the same lane colours in all three subjects.
   const laneColours=['#e8463c','#2f80e6','#26a955'],trackSigns=new Map();
   function trackSign(n,lane){
     const key=n+'/'+lane;
@@ -657,7 +670,11 @@ function alpineWorld(host, names, length, route='valley') {
   const interior=createCab(kit,scene,camera);
   // crowd holds every passenger model. people is the line-up waiting at the current station.
   const crowd=[];let people=[];
-  const badges=numberSigns.map(m=>new T.SpriteMaterial({map:m.map,depthTest:false,fog:false}));
+  const badgeMaterials=new Map();
+  function badgeFor(item){
+    if(!badgeMaterials.has(item))badgeMaterials.set(item,new T.SpriteMaterial({map:lessonSign(item).map,depthTest:false,fog:false}));
+    return badgeMaterials.get(item);
+  }
   const fill=new T.DirectionalLight(0xfff6ee,.85);
   fill.position.set(-3,3,2);scene.add(fill);
   const faces=[0x7c4128,0xe0a677,0xffd2ad,0xb26b45].map(x=>paint(x));
@@ -688,7 +705,7 @@ function alpineWorld(host, names, length, route='valley') {
     }else oval(body,hair,0,1.75,-.157,.15);
     box(body,timber,0,1,-.195,.38,.52,.25,.09);
     person.scale.setScalar(.89+rand()*.18);
-    const badge=new T.Sprite(badges[0]);person.add(badge);
+    const badge=new T.Sprite(badgeFor(1));person.add(badge);
     badge.position.y=2.18;badge.renderOrder=5;
     crowd.push({person,body,joints,badge,kind:'person',top:2.18});
   }
@@ -696,7 +713,7 @@ function alpineWorld(host, names, length, route='valley') {
   function rider(kind,top,build,size=1.3){
     const person=group(scene),body=group(person),joints=[];
     build(body,joints);person.scale.setScalar(size);
-    const badge=new T.Sprite(badges[0]);person.add(badge);
+    const badge=new T.Sprite(badgeFor(1));person.add(badge);
     badge.position.y=top;badge.renderOrder=5;person.visible=false;
     crowd.push({person,body,joints,badge,kind,top});
   }
@@ -952,14 +969,13 @@ function alpineWorld(host, names, length, route='valley') {
     });
     return closest;
   }
-  function setNumber(leg,n,signal){
-    const base=Math.floor((n-1)/3)*3;
+  function setLesson({leg,n,target,signal,options}){
     junctions[leg].forEach(({board,lamp},index)=>{
-      board.material=trackSign(base+index+1,index);
+      board.material=trackSign(options[index],index);
       lamp.material.color.set(0xff3729);
     });
-    stations[leg].material=numberSigns[n-1];
-    signals[leg].sign.material=numberSigns[signal-1];
+    stations[leg].material=lessonSign(target);
+    signals[leg].sign.material=lessonSign(signal);
     stations.forEach((o,i)=>o.visible=leg===i);
     chooseRiders(n);
   }
@@ -1036,10 +1052,11 @@ function alpineWorld(host, names, length, route='valley') {
       const startX=compact?-3.12-row*2.15:-3.7;
       person.position.set(startX+(-1.42-startX)*t,.79+.15*t+yAt((leg+1)*length),-(leg+1)*length+15.49+offset*(1-t));
       person.rotation.y=boarding ? PI/2+Math.atan(offset*.35) : -PI/2;
-      badge.visible=!boarding && marked.has(i);
+      badge.visible=phase==='count' && (!!state.riderLetters || marked.has(i));
       if(badge.visible){
-        badge.material=badges[order.indexOf(i)];
-        badge.scale.setScalar(compact ? .46 : .43);
+        badge.material=badgeFor(state.riderLetters?.[i]??order.indexOf(i)+1);
+        // Counteract the size of the passenger so every letter is equally prominent.
+        badge.scale.setScalar(state.riderLetters ? .66/person.scale.x : compact ? .46 : .43);
       }
       body.position.y=.012*sin(time*2+i)+.045*abs(sin(5*PI*t));
       joints.forEach((leg,j)=>leg.rotation.x=sin(t*PI*6+j*PI)*.55);
@@ -1144,6 +1161,6 @@ function alpineWorld(host, names, length, route='valley') {
     removeEventListener('resize',resize);
     renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();
   }
-  return {route,dispose,lead,grade:s=>yAt(s+1)-yAt(s),render,setNumber,hitPassenger,hitTrack,hitAnimal,inTunnel,advance,setWeather,tunnelAt,animalAt,
+  return {route,dispose,lead,grade:s=>yAt(s+1)-yAt(s),render,setLesson,hitPassenger,hitTrack,hitAnimal,inTunnel,advance,setWeather,tunnelAt,animalAt,
     hitControl:interior.hit};
 }

@@ -76,7 +76,7 @@ body.playing #settings{display:none}
 #throttle button{border-radius:15px;height:50px;width:95px;font-size:21px}
 #throttle button[aria-pressed=true]{color:#142536;background:var(--gold)}
 #throttle button:first-child[aria-pressed=true]{color:white;background:#d44639}
-#notice{top:15%;bottom:auto;font-size:clamp(18px,2vw,32px);padding:10px 24px;border-radius:40px;background:#0b2035ec;white-space:nowrap}
+#notice{pointer-events:none;top:15%;bottom:auto;font-size:clamp(18px,2vw,32px);padding:10px 24px;border-radius:40px;background:#0b2035ec;white-space:nowrap}
 #notice:empty{display:none}
 @media(max-aspect-ratio: 5/4){
  #home{background-position:58% center}
@@ -226,7 +226,7 @@ body.playing #settings{display:none}
 
 .junction #notice{top:10%}
 @media(max-height:600px) and (orientation:landscape){
- .junction #notice{top:2.5vh;padding:5px 12px;font-size:15px}
+ .junction #notice,.matching #notice{top:2.5vh;padding:5px 12px;font-size:15px}
 }
 
 /* Coach picker, coloured junction tracks, animal stop and attention pulses */
@@ -302,4 +302,47 @@ body.playing #settings{display:none}
  #gasPedal{height:100px}
  .pedal i{inset:8px 8px 26px;border-radius:8px}
  .pedal span{font-size:12px}
+}
+
+/* Subject picker and Devanagari lettering use local fonts, including offline. */
+@font-face{font-family:Devanagari;src:url(assets/devanagari-800.woff2) format("woff2");font-weight:800;font-display:swap}
+:root{font-family:Nunito,Devanagari,system-ui,sans-serif}
+.hero #tagline{margin:2.4vh 0 1.7vh}
+#subjectTitle:lang(hi){display:inline-block;font:800 .83em/1 Devanagari,sans-serif;letter-spacing:0;transform:skewX(-8deg)}
+#subjects{display:flex;gap:5px;padding:5px;width:clamp(360px,28vw,540px);border-radius:20px;background:#081e32df;border:1px solid #ffffff54;box-shadow:0 6px 22px #00132c3d;margin-bottom:2.6vh}
+#subjects button{flex:1;flex-direction:column;gap:3px;border-radius:14px;font-size:clamp(15px,1.2vw,21px);line-height:1.25;padding:.52em .25em;color:#ecf6ff}
+#subjects b{font-size:1.54em;font-weight:1000;color:#ffda67;line-height:1.2}
+#subjects button[aria-pressed=true]{background:#fff4d4;color:#10283e;box-shadow:inset 0 0 0 2px var(--gold)}
+#subjects [aria-pressed=true] b{color:#10283e}
+#subjects button:lang(hi){font-family:Devanagari,sans-serif}
+#subjects button:lang(hi) b{padding-top:.1em;line-height:1.1}
+#ranges{flex-wrap:wrap}
+#ranges button{padding:9px 12px}
+.tickets.alphabet{grid-template-columns:repeat(6,1fr);gap:6px;margin:14px 0}
+.tickets.alphabet b{font-size:clamp(18px,5vw,26px);padding:7px 0}
+#choices:lang(hi) button,#digit:lang(hi){font-family:Devanagari,sans-serif;font-weight:800}
+#choices:lang(hi) button{line-height:1.25;padding-top:.16em}
+.junction #choices:lang(hi) button{height:2.12em;gap:.09em}
+@media(max-aspect-ratio:5/4){
+ .hero .actions{flex-direction:row;width:auto;gap:10px}
+ .hero .actions button{padding:0 17px;font-size:17px}
+}
+@media(max-aspect-ratio:4/5){
+ #subjects{width:min(100%,400px);margin:0 auto 2vh}
+ .hero #tagline{font-size:clamp(14px,4.4vw,19px);margin:1.4vh auto 1.8vh}
+ .hero .actions button{font-size:4.2vw;padding:0 3.4vw}
+ .hero{bottom:12%}
+ #subjects button{font-size:clamp(13px,3.8vw,17px)}
+}
+@media(max-height:600px) and (orientation:landscape){
+ #subjects{width:min(345px,58vw);gap:3px;margin-bottom:2.6vh;padding:3px;border-radius:14px}
+ #subjects button{font-size:12px;gap:1px;padding:.29em .25em;border-radius:11px}
+ #subjects b{font-size:1.32em}
+ .hero #tagline{font-size:14px;margin:2vh 0}
+ .hero{top:51%}
+ h1{font-size:14.2vh}
+}
+@media(max-height:380px) and (orientation:landscape){
+ .hero #tagline{display:none}
+ #subjects{margin-top:2.6vh}
 }

@@ -4,7 +4,7 @@
   const length=1200;
   let names=routes.valley;
   const key='alpineRailway.v1';
-  const settings={tickets:[],sound:true,speech:true,range:0,train:0,trackMode:'number',coaches:3,time:0,snow:false,route:'valley'};
+  const settings={subject:'numbers',english:{tickets:[],range:0},hindi:{tickets:[],range:0},tickets:[],sound:true,speech:true,range:0,train:0,trackMode:'number',coaches:3,time:0,snow:false,route:'valley'};
   try { Object.assign(settings,JSON.parse(localStorage.getItem(key))); } catch {}
   // Older saves stored a single free-choice switch for the junction.
   if('freeTracks' in settings){if(settings.freeTracks)settings.trackMode='free';delete settings.freeTracks}
@@ -12,6 +12,40 @@
   const colours=['red','blue','green'],paints=['#e8463c','#2f80e6','#26a955'];
   const times=['Sunny day','Sunset','Night time'];
   const persist=()=>{try{localStorage.setItem(key,JSON.stringify(settings))}catch{}};
+  // Store whole Hindi graphemes, including the nasal signs and conjuncts.
+  const subjects={
+    numbers:{title:'Number',unit:'numbers',items:[1,2,3,4,5,6,7,8,9]},
+    english:{title:'ABCD',unit:'English letters',items:Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ')},
+    hindi:{title:'हिन्दी',unit:'Hindi letters',items:
+      'अ आ इ ई उ ऊ ऋ ए ऐ ओ औ अं अः क ख ग घ ङ च छ ज झ ञ ट ठ ड ढ ण त थ द ध न प फ ब भ म य र ल व श ष स ह क्ष त्र ज्ञ श्र'.split(' ')}
+  };
+  const letters=()=>settings.subject!=='numbers';
+  const hindi=()=>settings.subject==='hindi';
+  const subject=()=>subjects[settings.subject];
+  // Existing number tickets and practice ranges stay in their original save slots.
+  const progress=()=>letters()?settings[settings.subject]:settings;
+  function selectSubject(id){
+    settings.subject=Object.hasOwn(subjects,id)?id:'numbers';
+    document.querySelectorAll('[data-subject]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.subject===settings.subject));
+    $('#subjectTitle').textContent=subject().title;
+    $('#subjectTitle').lang=hindi()?'hi':'en';
+    $('#tagline').textContent='Drive the train. Collect '+subject().unit+'.';
+    document.title=subject().title+' Express • Alpine Railway';
+    $('#choices').lang=$('#digit').lang=hindi()?'hi':'en';
+  }
+  selectSubject(settings.subject);
+  document.querySelectorAll('[data-subject]').forEach(b=>b.onclick=()=>{
+    selectSubject(b.dataset.subject);persist();
+  });
+  // End with a full set of three, even for alphabets not divisible by three.
+  function practiceSets(){
+    const {items}=subject(),sets=[];
+    for(let i=0;i<items.length;i+=3){
+      const start=Math.min(i,items.length-3);
+      sets.push(items.slice(start,start+3));
+    }
+    return sets;
+  }
   const state={phase:'home',view:0,leg:0,n:1,s:0,speed:0,elapsed:0,power:2,
     reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,marked:new Set()};
   let world,frame=0,last=0,route=[],messageTime=0,clock=0,chosenView=1;
@@ -159,7 +193,8 @@
   function say(text){
     if(!settings.sound||!settings.speech||!window.speechSynthesis)return;
     quiet();
-    const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=.86;
+    const u=new SpeechSynthesisUtterance(text);
+    u.lang=/[\u0900-\u097f]/.test(text)?'hi-IN':'en-US';u.rate=.86;
     window.speechSynthesis.speak(u);
   }
   function updateSound(){
@@ -182,30 +217,33 @@
   function close(){panel.close();last=performance.now()}
   $('#dismiss').onclick=close;
   const action=(id,text,primary=false)=>'<button id="'+id+'" class="'+(primary?'primary':'glass')+'">'+text+'</button>';
-  const grid=nums=>'<div class="tickets">'+nums.map(n=>'<b class="'+(settings.tickets.includes(n)?'won':'')+'">'+n+'</b>').join('')+'</div>';
-  const all=[1,2,3,4,5,6,7,8,9];
+  const grid=items=>'<div lang="'+(hindi()?'hi':'en')+'" class="tickets'+(items.length>9?' alphabet':'')+'">'+
+    items.map(item=>'<b class="'+(progress().tickets.includes(item)?'won':'')+'">'+item+'</b>').join('')+'</div>';
+  const score=()=>'<p>'+progress().tickets.length+' of '+subject().items.length+' '+subject().unit+' collected</p>';
   $('#collection').onclick=()=>{
-    dialog('My tickets',grid(all)+'<p>'+settings.tickets.length+' of 9 numbers collected</p>'+action('again','Start ride',true));
+    dialog('My tickets',score()+grid(subject().items)+action('again','Start ride',true));
     $('#again').onclick=start;
   };
   $('#help').onclick=()=>{
-    dialog('How to play','<p>Pick a train and how many coaches to pull, then find its platform number.</p><p>Hold the green pedal to speed up and the red pedal to brake. The train always stops at signals and stations by itself. Read the signal, then tap the track number or colour you hear to switch rails. If an animal is on the line, toot the horn!</p><p>Pick Mountain in the depot to climb steep tracks over a deep gorge. Turn on the lights before the tunnel. Try day, sunset, night and snow with the buttons on the left.</p><p>At the station, count every passenger, people and animals, and choose the total to earn a ticket.</p>'+action('again','Start ride',true));
+    const activity=letters()?'At the station, tap the passenger carrying the letter on your ticket, or pick the matching letter below.':
+      'At the station, count people and animals together, then choose the total.';
+    dialog('How to play','<p>Choose Numbers, English or हिन्दी on the main menu. Pick a train and its coaches, then match the platform sign.</p><p>Hold the green pedal to speed up and the red pedal to brake. The train stops at signals and stations by itself. Match the signal, then choose the requested track. Toot the horn if an animal blocks the line!</p><p>Pick Mountain for a steeper ride. Switch on the lights before the tunnel. Try day, sunset, night and snow with the buttons on the left.</p><p>'+activity+' Earn a ticket at each stop.</p>'+action('again','Start ride',true));
     $('#again').onclick=start;
   };
   $('#settings').onclick=()=>{
-    dialog('Settings','<p>Numbers to practice</p><div id="ranges"></div>'+action('voice','')+action('tracks','')+
+    dialog('Settings','<p>Practice '+subject().unit+'</p><div id="ranges"></div>'+action('voice','')+action('tracks','')+
       action('route','')+action('timeOfDay','')+action('snowfall','')+
       action('done','Done',true)+'<a href="numbers.html">Classic number trains and planes ↗</a>');
     function show(){
-      $('#tracks').textContent='Tracks · '+{number:'Match a number',colour:'Match a colour',free:'Free choice'}[settings.trackMode];
+      $('#tracks').textContent='Tracks · '+{number:letters()?'Match a letter':'Match a number',colour:'Match a colour',free:'Free choice'}[settings.trackMode];
       $('#timeOfDay').textContent='Time · '+times[settings.time];
       $('#route').textContent='Route · '+(settings.route==='mountain'?'Mountain':'Valley');
       $('#snowfall').textContent='Snow '+(settings.snow?'on':'off');
       $('#voice').textContent='Spoken prompts '+(settings.speech?'on':'off');
       $('#ranges').replaceChildren();
-      ['Auto','1–3','4–6','7–9'].forEach((text,i)=>{
-        const b=document.createElement('button');b.textContent=text;b.setAttribute('aria-pressed',settings.range===i);
-        b.onclick=()=>{settings.range=i;persist();show()};$('#ranges').append(b);
+      ['Auto',...practiceSets().map(set=>letters()?set.join(' '):set[0]+'–'+set[2])].forEach((text,i)=>{
+        const b=document.createElement('button');b.textContent=text;if(hindi()&&i)b.lang='hi';b.setAttribute('aria-pressed',progress().range===i);
+        b.onclick=()=>{progress().range=i;persist();show()};$('#ranges').append(b);
       });
     }
     show();
@@ -236,6 +274,7 @@
   async function start(){
     close();initSound();
     if(window.offlineReady)await window.offlineReady;
+    if(hindi())await document.fonts.load('800 138px Devanagari','अ').catch(()=>{});
     if(playing())return;
     if((!world||world.route!==settings.route)&&!buildWorld())return;
     markRoute();
@@ -305,14 +344,13 @@
     }
     // One of the first two legs has a cow or a flock of sheep on the line. The third leg has the tunnel instead.
     state.animal={leg:Math.floor(Math.random()*2),kind:Math.random()<.5?'cow':'sheep',side:Math.random()<.5?-1:1,gone:false};
-    const next=all.find(n=>!settings.tickets.includes(n));
-    const first=settings.range?3*settings.range-2:next?Math.floor((next-1)/3)*3+1:1;
-    route=[first,first+1,first+2];
-    if(!settings.range){
-      // Start with an uncollected ticket if a child left mid-ride.
-      route.sort((a,b)=>Number(settings.tickets.includes(a))-Number(settings.tickets.includes(b)));
+    const {tickets,range}=progress(),sets=practiceSets();
+    const next=sets.find(set=>set.some(item=>!tickets.includes(item)));
+    route=(sets[range-1]||next||sets[0]).slice();
+    if(!range){
+      route.sort((a,b)=>Number(tickets.includes(a))-Number(tickets.includes(b)));
       if(!next){
-        const pool=all.slice();
+        const pool=subject().items.slice();
         route=route.map(()=>pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
       }
     }
@@ -320,13 +358,22 @@
   };
   $('#start').onclick=start;
   function beginLeg(){
-    state.s=state.leg*length;state.n=route[state.leg];state.cleared=false;
-    state.lane=null;
+    state.s=state.leg*length;state.target=route[state.leg];state.cleared=false;
+    state.lane=null;state.n=letters()?3:state.target;
     state.marked.clear();state.speed=0;instruments();power(1);
-    const base=Math.floor((state.n-1)/3)*3;
-    state.signal=base+1+(state.n-base+Math.floor(Math.random()*2))%3;
-    state.track=base+1+trackOrder[state.leg];
-    world.setNumber(state.leg,state.n,state.signal);ask('platform');
+    const options=letters()?route.slice():practiceSets()[Math.floor((state.n-1)/3)];
+    state.options=options;
+    const others=options.filter(item=>item!==state.target);
+    state.signal=others[Math.floor(Math.random()*2)];
+    state.track=options[trackOrder[state.leg]];
+    state.riderLetters=letters()?options.slice():null;
+    if(state.riderLetters){
+      for(let i=2;i>0;i--){
+        const j=Math.floor(Math.random()*(i+1));
+        [state.riderLetters[i],state.riderLetters[j]]=[state.riderLetters[j],state.riderLetters[i]];
+      }
+    }
+    world.setLesson(state);ask('platform');
   }
   // power: 0 brake, 1 coast, 2 accelerate. The on-screen pedals work while held; the cab desk buttons latch.
   function power(p){
@@ -395,7 +442,7 @@
     if(paused())return;
     if(state.phase==='track'){
       const index=world.hitTrack(state.leg,e.clientX,e.clientY);
-      if(index>=0)answer(Math.floor((state.n-1)/3)*3+1+index);
+      if(index>=0)answer(state.options[index]);
       return;
     }
     if(state.phase==='count')return countPassenger(e);
@@ -446,6 +493,7 @@
     $('#ride').classList.toggle('walking',walking);
     $('#ride').classList.toggle('junction',['track','switched'].includes(state.phase));
     $('#ride').classList.toggle('herd',state.phase==='animal');
+    $('#ride').classList.toggle('matching',letters()&&state.phase==='count');
   }
   function phase(name){
     leaveWalk();state.pan=state.tilt=0;
@@ -462,22 +510,29 @@
   $('#view').onclick=switchView;
   function repeat(){
     if(state.walking)return;
-    if(state.phase==='track')say({free:'Choose any track!',number:'Choose track number '+state.track+'!',
+    if(state.phase==='track')say({free:'Choose any track!',
+      number:hindi()?'पटरी पर '+state.track+' चुनो।':'Choose track '+(letters()?'letter ':'number ')+state.track+'!',
       colour:'Choose the '+colours[trackOrder[state.leg]]+' track!'}[settings.trackMode]);
     if(state.phase==='animal')say(state.animal.kind==='cow'?'Moo! A cow is on the track. Toot the horn!':'Baa! Sheep are on the track. Toot the horn!');
-    if(state.phase==='platform')say('Find platform '+state.n+' to start your train.');
-    if(state.phase==='signal')say('What number is on the yellow signal?');
-    if(state.phase==='count')say('How many passengers? Animals count too! Tap each one to count.');
+    if(state.phase==='platform')say(hindi()?'प्लैटफ़ॉर्म पर '+state.target+' ढूँढो।':'Find platform '+state.target+' to start your train.');
+    if(state.phase==='signal')say(hindi()?'पीले सिग्नल पर कौन सा अक्षर है?':'What '+(letters()?'letter':'number')+' is on the yellow signal?');
+    if(state.phase==='count')say(!letters()?'How many passengers? Animals count too! Tap each one to count.':
+      hindi()?'किस यात्री के पास '+state.target+' है?':'Find the passenger with the letter '+state.target+'.');
   }
   $('#repeat').onclick=repeat;
   function ask(name){
     state.view=0;phase(name);
     const mode=settings.trackMode,lane=trackOrder[state.leg];
-    const digit=$('#digit');digit.style.color='';
-    digit.textContent=name==='platform'?state.n:name!=='track'||mode==='free'?'':mode==='colour'?colours[lane][0].toUpperCase()+colours[lane].slice(1)+' track':state.track;
-    if(name==='track'&&mode==='colour')digit.style.color=paints[lane];
+    const digit=$('#digit');digit.style.color='';digit.textContent='';
+    if(name==='platform'||(name==='count'&&letters()))digit.textContent=state.target;
+    if(name==='track'&&mode==='number')digit.textContent=state.track;
+    if(name==='track'&&mode==='colour'){
+      digit.textContent=colours[lane][0].toUpperCase()+colours[lane].slice(1)+' track';
+      digit.style.color=paints[lane];
+    }
     $('#instruction').textContent={platform:'Find platform',signal:'Match the signal',
-      track:{free:'Choose any track',number:'Choose track',colour:'Choose the'}[mode],count:'How many passengers?',
+      track:{free:'Choose any track',number:'Choose track',colour:'Choose the'}[mode],
+      count:letters()?'Find the rider with':'Tap passengers to count',
       animal:state.animal?.kind==='cow'?'Cow on the track! Toot the horn':'Sheep on the track! Toot the horn'}[name];
     const choices=$('#choices');choices.replaceChildren();
     if(name==='animal'){
@@ -486,60 +541,64 @@
       button.onclick=horn;choices.append(button);
       return repeat();
     }
-    const start=Math.floor((state.n-1)/3)*3+1;
-    for(let i=start;i<start+3;i++){
-      const button=document.createElement('button');button.textContent=i;
+    const options=name==='count'&&letters()?state.riderLetters:state.options;
+    options.forEach((item,i)=>{
+      const button=document.createElement('button');button.textContent=item;
       if(name==='track'){
-        button.dataset.direction=['↖','↑','↗'][i-start];
-        button.classList.add('lane'+(i-start));
-        button.setAttribute('aria-label',colours[i-start]+' track '+i);
+        button.dataset.direction=['↖','↑','↗'][i];
+        button.classList.add('lane'+i);
+        button.setAttribute('aria-label',colours[i]+' track '+item);
       }
-      button.onclick=()=>answer(i);choices.append(button);
-    }
-    if(name==='count')$('#instruction').textContent='Tap passengers to count';
+      button.onclick=()=>answer(item);choices.append(button);
+    });
     repeat();
   }
-  const answerNumber=()=>state.phase==='signal'?state.signal:state.phase==='track'?state.track:state.n;
-  function answer(n){
+  const answerTarget=()=>state.phase==='signal'?state.signal:state.phase==='track'?state.track:state.target;
+  function answer(item){
     if(paused()||!question()||state.walking)return;
-    const b=[...$('#choices').children].find(b=>+b.textContent===n);if(!b)return;
-    if(n!==answerNumber()&&!(settings.trackMode==='free'&&state.phase==='track')){
-      if(state.phase==='count'){
+    const b=[...$('#choices').children].find(b=>b.textContent===String(item));if(!b)return;
+    if(item!==answerTarget()&&!(settings.trackMode==='free'&&state.phase==='track')){
+      if(state.phase==='count'&&!letters()){
         state.marked.clear();
         $('#instruction').textContent='Tap passengers to count';
       }
       note(330,.24,.09);
-      const hint=state.phase==='track'&&settings.trackMode==='colour'?' Find the '+colours[trackOrder[state.leg]]+' track.':'';
       notice('Try again!',2);
-      say('Try again!'+hint);
+      say(hindi()?'फिर से कोशिश करो।':'Try again!');
       return;
     }
     chime();
     if(state.phase==='track'){
-      state.lane=(n-1)%3-1;
+      state.lane=state.options.indexOf(item)-1;
       phase('switched');
       $('#challenge').hidden=false;b.classList.add('correct');
       air(.38,.35,430);air(.33,.27,360,.26);
-      const colour=colours[(n-1)%3];
-      notice((settings.trackMode==='colour'?colour[0].toUpperCase()+colour.slice(1)+' track ':'Track ')+n+'!',1.2);
-      say(settings.trackMode==='colour'?'The '+colour+' track!':'Track '+n+'!');
+      const colour=colours[state.lane+1];
+      notice((settings.trackMode==='colour'?colour[0].toUpperCase()+colour.slice(1)+' track ':'Track ')+item+'!',1.2);
+      say(settings.trackMode==='colour'?'The '+colour+' track!':hindi()?'सही पटरी। '+item+'।':'Track '+item+'!');
     }else if(state.phase==='count'){
       phase('boarding');air(.9,.18,1350);
-      const total=n+(n===1?' passenger':' passengers');
-      notice(total+' aboard!',1.85+n*.32);say(total+'! All aboard!');
+      if(letters()){
+        notice(item+' · All aboard!',2);
+        say(hindi()?'बिल्कुल सही। '+item+'।':'Yes! '+item+'! All aboard!');
+      }else{
+        const total=item+(item===1?' passenger':' passengers');
+        notice(total+' aboard!',1.85+item*.32);say(total+'! All aboard!');
+      }
     }else{
       const signal=state.phase==='signal';
       state.cleared=signal;
       phase(signal?'green':'depart');
       $('#challenge').hidden=false;b.classList.add('correct');
       notice(signal?'Green light!':'All aboard!',1.15);
-      say('Yes! Number '+n+'!');
+      say(hindi()?'सही है। '+item+'।':'Yes! '+(letters()?'Letter ':'Number ')+item+'!');
     }
   }
   function countPassenger(e){
     if(state.phase!=='count'||paused())return;
     const index=world.hitPassenger(e.clientX,e.clientY);
     if(index<0||state.marked.has(index))return;
+    if(letters())return answer(state.riderLetters[index]);
     notice('');
     state.marked.add(index);
     const count=state.marked.size;
@@ -560,13 +619,14 @@
     nudge('#gasPedal',true);state.idleHint=false;
   }
   function award(){
-    if(!settings.tickets.includes(state.n))settings.tickets.push(state.n);
+    const {tickets}=progress();
+    if(!tickets.includes(state.target))tickets.push(state.target);
     persist();
     const final=state.leg===route.length-1;
-    dialog(final?'Summit reached!':'Ticket earned!',grid(final?route:[state.n])+
-      '<p>'+settings.tickets.length+' of 9 numbers collected</p>'+
+    dialog(final?'Summit reached!':'Ticket earned!',grid(final?route:[state.target])+score()+
       action('next',final?'Ride again':'Next platform',true)+action('exit','Main menu'),true);
-    chime();say(final?'You made it to the summit!':'You earned ticket number '+state.n+'!');
+    chime();say(final?'You made it to the summit!':hindi()?'तुम्हें '+state.target+' का टिकट मिला।':
+      'You earned ticket '+(letters()?'':'number ')+state.target+'!');
     $('#next').onclick=()=>{
       if(final){home();start();return}
       close();state.leg++;beginLeg();
@@ -680,6 +740,12 @@
     }
     if(state.walking && ['w','a','s','d','arrowleft','arrowright','arrowup','arrowdown'].includes(k)){
       e.preventDefault();walkingKeys.add(k);return;
+    }
+    // During a question an offered letter takes precedence over a ride shortcut.
+    if(letters()&&question()&&!state.walking&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+      const item=e.key.toUpperCase();
+      if(state.options.includes(item)){e.preventDefault();answer(item);return}
+      if(/^[123]$/.test(k)){e.preventDefault();$('#choices').children[+k-1]?.click();return}
     }
     if(k==='e'||(k==='escape'&&state.walking))toggleWalk();
     else if(k==='escape'||k==='p'){e.preventDefault();pause()}
