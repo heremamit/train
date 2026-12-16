@@ -285,15 +285,14 @@ function alpineWorld(host, names, length, route='valley', ride='train') {
   rider('penguin',1.35,penguin());
   rider('penguin',1.35,penguin());
   rider('panda',1.75,panda(),1.05);
-  people=crowd.slice(0,20);
   // A fresh mix of people and animals waits at each station.
   function chooseRiders(n){
     const humans=crowd.filter(p=>p.kind==='person'),animals=crowd.filter(p=>p.kind!=='person');
     const take=list=>list.splice(Math.floor(Math.random()*list.length),1)[0];
     people=[];
-    for(let i=0;i<20;i++)people.push(take(animals.length&&(Math.random()<.5||!humans.length)?animals:humans));
+    for(let i=0;i<n;i++)people.push(take(animals.length&&(Math.random()<.5||!humans.length)?animals:humans));
     // Make sure at least one animal rides whenever two or more passengers are waiting.
-    if(n>1&&!people.slice(0,n).some(p=>p.kind!=='person'))people[Math.floor(Math.random()*n)]=take(animals);
+    if(n>1&&people.every(p=>p.kind==='person'))people[Math.floor(Math.random()*n)]=take(animals);
     for(const p of crowd)p.person.visible=false;
   }
 

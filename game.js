@@ -546,7 +546,9 @@
     state.animal=flying()?null:{leg:Math.floor(Math.random()*2),kind:Math.random()<.5?'cow':'sheep',side:Math.random()<.5?-1:1,gone:false};
     const {tickets,range}=progress(),sets=practiceSets();
     const next=sets.find(set=>set.some(item=>!tickets.includes(item)));
-    route=(sets[range-1]||next||sets[0]).slice();
+    // Keep the chosen set in display order even when Auto reorders the targets.
+    state.practiceSet=sets[range-1]||next;
+    route=(state.practiceSet||sets[0]).slice();
     if(!range){
       route.sort((a,b)=>Number(tickets.includes(a))-Number(tickets.includes(b)));
       if(!next){
@@ -569,7 +571,8 @@
     // Big groups board faster so the wait for the ticket stays about the same.
     state.pace=Math.min(.32,3.2/state.n);
     state.marked.clear();state.speed=0;instruments();power(1);
-    const options=letters()?route.slice():practiceSets()[Math.floor((state.n-1)/3)];
+    // After collecting every ticket, Auto can mix numbers from different sets.
+    const options=letters()?route.slice():state.practiceSet||practiceSets().find(set=>set.includes(state.target));
     state.options=options;
     const others=options.filter(item=>item!==state.target);
     state.signal=others[Math.floor(Math.random()*2)];

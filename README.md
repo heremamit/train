@@ -8,7 +8,7 @@ Pick **Numbers**, **English** or **हिन्दी** on the home screen. You 
 
 At a platform, stop or gate, listen for the number or letter and choose one of three buttons. At a junction, fork or runway, listen and tap a sign or its matching button. The game speaks the clue without displaying the answer. Tap the yellow loudspeaker on the board or **Listen again** to replay it, even after a wrong answer. With automatic prompts off, tap to hear the first clue. If muted, **Unmute and listen** turns sound back on.
 
-- **Numbers** covers 1–20 and ends each leg with passenger counting. Up to ten passengers wait in one line. Bigger groups stand in three rows seen from above.
+- **Numbers** covers 1–20 and ends each leg with passenger counting. On wide screens, up to ten passengers wait in one line. Bigger groups stand in three rows seen from above. On tall screens, groups of four or more use multiple rows.
 - **English** covers A–Z. Listen for the departure and route letters and read the signal letter. At the station, tap the passenger carrying the requested letter or pick the matching button.
 - **हिन्दी** uses the same matching game with 50 Devanagari letters and combinations, including क्ष, त्र, ज्ञ and श्र. The game includes Noto Sans Devanagari for offline use. Each Hindi letter and question is played from recorded audio, so it works without a Hindi voice installed. Tap the repeat button to hear the letter again. See [Hindi audio](assets/hindi.md) for sources and credits.
 
@@ -68,7 +68,7 @@ Tap **Auto** to follow the route again. Your setting carries through the sky sig
 
 While driving, the buttons on the left switch the headlights, ring the bell, change between day, sunset and night, and turn snow on or off.
 
-**Settings** lets you practice a specific number range or advance automatically from 1–3 to 4–6 and 7–9 as you earn tickets. **Tracks** switches the junction question between *Match a number* or *Match a letter*, *Match a colour* and *Free choice*. You can also set the time of day and snow there. Settings also links to the [classic train and flight game](numbers.html), which keeps its own progress.
+In **Settings**, pick a number range or use **Auto** to advance from 1–3 through 18–20 as you earn tickets. The last two ranges both include 18. Once you have all 20 tickets, Auto picks three random numbers for each ride. **Tracks** switches the junction question between *Match a number* or *Match a letter*, *Match a colour* and *Free choice*. You can also set the time of day and snow there. Settings also links to the [classic train and flight game](numbers.html), which keeps its own progress.
 
 ## Inside the engine
 
@@ -77,8 +77,8 @@ Tap **Walk** before leaving the platform or while driving. Drag to look around a
 | Keyboard | Action |
 | --- | --- |
 | Left and right arrows during selection | Preview another train, plane, car, broom rider or sleigh |
-| 1 through 9 | Choose a number in Numbers mode |
-| 1, 2, 3 | Pick the left, middle or right answer in letter modes |
+| 1 through 9 | Choose the matching number when all answers are single digits |
+| 1, 2, 3 | Pick the left, middle or right answer for two-digit numbers or letters |
 | A through Z | Choose a displayed English letter during a question |
 | Hold up or down arrow (or W, S) while driving | Accelerate or slow down |
 | Page Up or Page Down while flying | Raise or lower the target altitude by 20 metres |
@@ -93,6 +93,7 @@ Tap **Walk** before leaving the platform or while driving. Drag to look around a
 ## Project files
 
 - `game.js` handles driving, number activities, speech, sound effects and saved tickets.
+- Run `node --test tools/lessons.test.mjs` from the project root to check passenger selection, practice ranges and keyboard answers. These tests require Playwright and Google Chrome.
 - `scenery.js` builds reflective paint and glass, moving lake reflections, terrain materials, the Alpine Express fittings and shared running gear.
 - `world.js` builds the valley, mountain and sea railways, junctions, passengers, animals, scenery, time of day, snow and cameras. `yAt(s)` gives the track height, which is always 0 on the valley route.
 - `reef-fish.js` defines the shapes, fins and markings of nine reef fish species.
