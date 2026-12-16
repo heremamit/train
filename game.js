@@ -43,6 +43,7 @@
   const rideAction=()=>onSleigh()?'Fly with Santa':onBroom()?'Fly a broom':(flying()?'Fly':'Drive')+' the '+rideInfo().vehicle;
   const lightName=()=>onSleigh()?'Sleigh lanterns':onBroom()?'Broom light':flying()?'Landing lights':'Headlights';
   const letters=()=>settings.subject!=='numbers';
+  const english=()=>settings.subject==='english';
   const hindi=()=>settings.subject==='hindi';
   const subject=()=>subjects[settings.subject];
   // Existing number tickets and practice ranges stay in their original save slots.
@@ -294,26 +295,73 @@
   // The listening questions need an audible clue even without a browser voice.
   // listen.mp3 has uniform 1.6-second slots for 1–9, A–Z, the three colours and then 10–20.
   const clips=[...subjects.numbers.items.slice(0,9),...subjects.english.items,...colours,...subjects.numbers.items.slice(9)];
-  let hindiVoice,clipBuffer,clipSource,voiceTimer,speechId=0;
+  // English instructions in english.mp3 (start and duration in seconds).
+  // Each alphabet clip in listen.mp3 already includes the word "letter".
+  const englishPrompts={
+    platform:[0,1.5,'Find platform'],
+    stop:[1.5,1.1,'Find stop'],
+    gate:[2.6,1.05,'Find gate'],
+    track:[3.65,1.05,'Choose track'],
+    road:[4.7,.95,'Choose road'],
+    runway:[5.65,1.1,'Choose runway'],
+    rider:[6.75,1.65,'Find the passenger with'],
+    ticket:[8.4,1.1,'You earned ticket'],
+    signal:[9.5,2.1,'What letter is on the yellow signal?'],
+    traffic:[11.6,1.65,'Match the traffic light.'],
+    sky:[13.25,1.8,'Match the letter in the sky.'],
+    retry:[15.05,1,'Try again!']
+  };
+  let hindiVoice,clipBuffer,englishBuffer,voiceTimer,speechId=0;
+  const spokenClips=new Set();
   function quiet(){
     speechId++;
     clearTimeout(voiceTimer);
-    clipSource?.stop();clipSource=null;
+    for(const source of spokenClips)source.stop();
+    spokenClips.clear();
     hindiVoice?.stop();
     window.speechSynthesis?.cancel();
+  }
+  async function recording(url){
+    const response=await fetch(url);
+    if(!response.ok)throw Error('Audio unavailable');
+    return ctx.decodeAudioData(await response.arrayBuffer());
+  }
+  const listenAudio=()=>clipBuffer??=recording(window.railListen||'assets/listen.mp3?v=3')
+    .catch(()=>clipBuffer=null);
+  const englishAudio=()=>englishBuffer??=recording(window.railEnglish||'assets/english.mp3?v=1')
+    .catch(()=>englishBuffer=null);
+  function scheduleClip(audio,when,offset,duration){
+    const source=ctx.createBufferSource();
+    source.buffer=audio;source.connect(master);
+    spokenClips.add(source);
+    source.onended=()=>spokenClips.delete(source);
+    source.start(when,offset,duration);
   }
   async function playClip(item,id){
     if(id!==speechId)return;
     const slot=clips.indexOf(item);
     if(!ctx||slot<0)return notice('Speech unavailable');
-    clipBuffer??=fetch(window.railListen||'assets/listen.mp3?v=3')
-      .then(r=>r.arrayBuffer()).then(data=>ctx.decodeAudioData(data)).catch(()=>null);
-    const audio=await clipBuffer;
+    const audio=await listenAudio();
     if(id!==speechId)return;
-    if(!audio){clipBuffer=null;return notice('Audio unavailable. Tap to retry')}
-    clipSource=ctx.createBufferSource();
-    clipSource.buffer=audio;clipSource.connect(master);
-    clipSource.start(0,slot*1.6,1.6);
+    if(!audio)return notice('Audio unavailable. Tap to retry');
+    scheduleClip(audio,ctx.currentTime,slot*1.6,1.6);
+  }
+  async function sayEnglish(prompt,letter,manual=false){
+    if(!settings.sound||(!settings.speech&&!manual))return;
+    quiet();
+    const id=speechId,[offset,duration,text]=englishPrompts[prompt];
+    // A browser voice can start the sentence but silently drop the final letter.
+    // Schedule both recordings together so the letter never depends on a speech event.
+    const [intro,audio]=ctx?await Promise.all([englishAudio(),letter&&listenAudio()]):[];
+    if(id!==speechId)return;
+    if(letter&&!audio)return say('Letter '+letter+'! '+text+' letter '+letter+'!',letter,manual);
+    if(!letter&&!intro)return say(text,undefined,manual);
+    let when=ctx.currentTime+(prompt==='ticket'?.32:0);
+    if(intro){
+      scheduleClip(intro,when,offset,duration);
+      when+=duration;
+    }
+    if(letter)scheduleClip(audio,when,clips.indexOf(letter)*1.6,1.6);
   }
   function sayHindi(prompt,letter,manual=false){
     if(!settings.sound||(!settings.speech&&!manual))return;
@@ -456,6 +504,7 @@
   async function start(){
     close();initSound();
     if(window.offlineReady)await window.offlineReady;
+    if(english()&&ctx){englishAudio();listenAudio()}
     if(hindi()){
       hindiVoice??=createHindiVoice(ctx,master);
       await document.fonts.load('800 138px Devanagari','अ').catch(()=>{});
@@ -759,30 +808,27 @@
   function repeat(manual=false){
     if(state.walking)return;
     const fly=flying(),car=driving(),mode=settings.trackMode,{path}=rideInfo();
-    if(hindi()){
-      if(state.phase==='platform')return sayHindi(fly?'gate':car?'stop':'platform',state.target,manual);
-      if(state.phase==='signal')return sayHindi(fly?'sky':'signal',undefined,manual);
-      if(state.phase==='track'&&mode==='number')return sayHindi(fly?'runway':car?'road':'track',state.track,manual);
-      if(state.phase==='count')return sayHindi('rider',state.target,manual);
+    const stop=fly?'gate':car?'stop':'platform';
+    if(letters()){
+      const speak=hindi()?sayHindi:sayEnglish;
+      if(state.phase==='platform')return speak(stop,state.target,manual);
+      if(state.phase==='signal')return speak(fly?'sky':car&&english()?'traffic':'signal',undefined,manual);
+      if(state.phase==='track'&&mode==='number')return speak(path,state.track,manual);
+      if(state.phase==='count')return speak('rider',state.target,manual);
     }
-    const unit=letters()?'letter':'number';
-    if(state.phase==='platform'){
-      const stop=fly?'gate':car?'stop':'platform';
-      return say('Find '+stop+' '+unit+' '+state.target+'!',state.target,manual);
-    }
+    if(state.phase==='platform')return say('Find '+stop+' number '+state.target+'!',state.target,manual);
     if(state.phase==='track'){
       if(mode==='free')return say('Choose any '+path+'!',undefined,manual);
       if(mode==='colour'){
         const colour=colours[trackOrder[state.leg]];
         return say('Choose the '+colour+' '+path+'!',colour,manual);
       }
-      return say('Choose '+path+' '+unit+' '+state.track+'!',state.track,manual);
+      return say('Choose '+path+' number '+state.track+'!',state.track,manual);
     }
     const where=car?'road':'track',toot=car?'Beep':'Toot';
     if(state.phase==='animal')say(state.animal.kind==='cow'?'Moo! A cow is on the '+where+'. '+toot+' the horn!':'Baa! Sheep are on the '+where+'. '+toot+' the horn!',undefined,manual);
-    if(state.phase==='signal')say(fly?'Match the '+unit+' in the sky.':'What '+unit+' is on the '+(car?'traffic light':'yellow signal')+'?',undefined,manual);
-    if(state.phase==='count')say(!letters()?'How many passengers? Animals count too! Tap each one to count.':
-      'Find the passenger with the letter '+state.target+'.',undefined,manual);
+    if(state.phase==='signal')say(fly?'Match the number in the sky.':'What number is on the '+(car?'traffic light':'yellow signal')+'?',undefined,manual);
+    if(state.phase==='count')say('How many passengers? Animals count too! Tap each one to count.',undefined,manual);
   }
   $('#repeat').onclick=replay;
   function ask(name){
@@ -829,7 +875,7 @@
       }
       note(330,.24,.09);
       notice('Try again!',2);
-      if(hindi())sayHindi('retry');else say('Try again!');
+      if(hindi())sayHindi('retry');else if(english())sayEnglish('retry');else say('Try again!');
       return;
     }
     if(listening())quiet();
@@ -900,13 +946,13 @@
   // Numbers and the few Hindi letters the songs leave out have no clip.
   let afterMovie=null;
   function loadMovie(letter){
-    const name=hindi()?hindiClips[letter]:letter,english=settings.subject==='english';
-    if(!name||!english&&!hindi()){clearMovie();return false}
-    const src='assets/phonics/'+(english?'':'hindi/')+name+'.mp4?v=2';
+    const name=hindi()?hindiClips[letter]:letter;
+    if(!name||!letters()){clearMovie();return false}
+    const src='assets/phonics/'+(english()?'':'hindi/')+name+'.mp4?v=2';
     if(movie.getAttribute('src')===src)return true;
-    movie.setAttribute('aria-label',english?'Phonics Song 2 · Letter '+letter+' · KidsTV123':
+    movie.setAttribute('aria-label',english()?'Phonics Song 2 · Letter '+letter+' · KidsTV123':
       'Hindi Varnamala Geet · '+letter+' · ChuChu TV');
-    movie.lang=english?'en':'hi';
+    movie.lang=english()?'en':'hi';
     movie.src=src;
     return true;
   }
@@ -964,6 +1010,7 @@
       action('next',final?(flying()?'Fly again':driving()?'Drive again':'Ride again'):flying()?'Next gate':driving()?'Next stop':'Next platform',true)+action('exit','Main menu'),true);
     chime();
     if(hindi())sayHindi('ticket',state.target);
+    else if(english()&&!final)sayEnglish('ticket',state.target);
     else say(final?(flying()?'Flight complete!':'You made it to '+names.at(-1)+'!'):
       'You earned ticket '+(letters()?'':'number ')+state.target+'!');
     $('#next').onclick=()=>{

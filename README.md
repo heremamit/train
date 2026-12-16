@@ -1,6 +1,6 @@
 # Number Express
 
-[Play on GitHub Pages](https://heremamit.github.io/train/) or open [index.html](index.html) in a WebGL browser. The game includes its scenery, fonts and Three.js files. English prompts use the browser’s speech synthesis, with recorded backup clues for listening questions. The game saves tickets, preferences and the last train, plane, car, broom rider and sleigh on this device when browser storage is available.
+[Play on GitHub Pages](https://heremamit.github.io/train/) or open [index.html](index.html) in a WebGL browser. The game includes its scenery, fonts and Three.js files. English and Hindi letter clues use recorded audio. The game saves tickets, preferences and the last train, plane, car, broom rider and sleigh on this device when browser storage is available.
 
 ## Choose what to learn
 
@@ -108,6 +108,7 @@ Tap **Walk** before leaving the platform or while driving. Drag to look around a
 - `tools/phonics.mjs` uses FFmpeg to cut the 24 fps KidsTV123 source video into 26 MP4 files with the original sound. Run `node tools/phonics.mjs "/path/to/source.mp4"` to rebuild them. The video and music are by KidsTV123.
 - `tools/phonics-hindi.mjs` does the same for 45 Hindi letters from the 24 fps ChuChu TV source video. Run `node tools/phonics-hindi.mjs "/path/to/source.mp4"` to rebuild `assets/phonics/hindi/`. `hindi.js` lists which letter uses which clip. The video and music are by ChuChu TV.
 - `tools/loudness.mjs` sets every big-screen clip to the same loudness, close to the spoken clues, so no song is suddenly louder than the rest of the game. Run `node tools/loudness.mjs` after rebuilding any clips. It re-encodes only the sound.
-- `assets/listen.mp3` contains backup clues in 1.6-second slots for numbers 1–9, letters A–Z, red, blue and green, then numbers 10–20, generated with macOS `say -v Samantha -r 145`.
-- Run `node tools/offline.mjs` after changing any scenery texture or either audio file to update the local-file fallback. A web server loads the original files directly.
+- `assets/english.mp3` contains the instructions for English letter questions. The game plays each instruction and its letter together using Web Audio. `game.js` lists the clip timings in seconds.
+- `assets/listen.mp3` contains the spoken letters and backup clues in 1.6-second slots for numbers 1–9, letters A–Z, red, blue and green, then numbers 10–20. Both English audio files use macOS `say -v Samantha -r 145`.
+- Run `node tools/offline.mjs` after changing any scenery texture or spoken audio file to update the local-file fallback. A web server loads the original files directly.
 - The included Three.js bundle uses Three.js 0.160.0. To rebuild, install three@0.160.0 and esbuild in a development environment and run `npx esbuild tools/three-kit.mjs --bundle --minify --outfile=assets/three-kit.js`. Runtime installation is unnecessary.

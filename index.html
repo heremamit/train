@@ -11,7 +11,7 @@
   // Chrome blocks local image files as WebGL textures when opened directly from Finder.
   if(location.protocol==='file:'){
     const textures=document.createElement('script');
-    textures.src='assets/offline.js';
+    textures.src='assets/offline.js?v=2';
     window.offlineReady=new Promise(resolve=>{textures.onload=textures.onerror=resolve});
     document.head.append(textures);
   }
@@ -28,7 +28,7 @@
 <script defer src="sea.js?v=3"></script>
 <script defer src="world.js?v=26"></script>
 <script defer src="hindi.js?v=19"></script>
-<script defer src="game.js?v=33"></script>
+<script defer src="game.js?v=34"></script>
 </head>
 <body>
 <svg aria-hidden="true" style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg">

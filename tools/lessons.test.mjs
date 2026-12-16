@@ -10,6 +10,37 @@ before(async()=>{
 });
 after(()=>browser?.close());
 
+test('English plays the recorded letter even when the browser voice starts and goes silent',async t=>{
+  const page=await browser.newPage();
+  t.after(()=>page.close());
+  await page.addInitScript(()=>{
+    localStorage.setItem('alpineRailway.v1',JSON.stringify({subject:'english'}));
+    speechSynthesis.speak=utterance=>utterance.onstart?.();
+    window.clueAudio=[];
+    const start=AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start=function(when,offset,duration){
+      if(this.buffer?.duration>10){
+        const samples=this.buffer.getChannelData(0),rate=this.buffer.sampleRate;
+        const clip=samples.subarray(Math.round(offset*rate),Math.round((offset+duration)*rate));
+        window.clueAudio.push({when,offset,duration,audible:clip.some(v=>Math.abs(v)>.1)});
+      }
+      return start.apply(this,arguments);
+    };
+  });
+  await page.goto(pathToFileURL('index.html').href);
+  await page.locator('#start').click();
+  await page.locator('#driveTrain').click();
+  for(const count of [2,4]){
+    if(count===4)await page.locator('#repeat').click();
+    await page.waitForFunction(n=>window.clueAudio.length>=n,count,{timeout:5000});
+    const [prompt,letter]=await page.evaluate(()=>window.clueAudio.slice(-2));
+    assert.ok(prompt.audible&&letter.audible);
+    assert.equal(prompt.offset,0);
+    assert.equal(letter.offset,9*1.6); // Letter A follows the nine number clips.
+    assert.equal(letter.when,prompt.when+prompt.duration);
+  }
+});
+
 async function startRide(t,{range=0,collected=0,forceHumans=false}){
   const page=await browser.newPage({viewport:{width:720,height:450}});
   t.after(()=>page.close());
