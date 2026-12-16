@@ -8,7 +8,7 @@ Pick **Numbers**, **English** or **हिन्दी** on the home screen. You 
 
 At a platform, stop or gate, listen for the number or letter and choose one of three buttons. At a junction, fork or runway, listen and tap a sign or its matching button. The game speaks the clue without displaying the answer. Tap the yellow loudspeaker on the board or **Listen again** to replay it, even after a wrong answer. With automatic prompts off, tap to hear the first clue. If muted, **Unmute and listen** turns sound back on.
 
-- **Numbers** covers 1–9 and ends each leg with passenger counting.
+- **Numbers** covers 1–20 and ends each leg with passenger counting. Up to ten passengers wait in one line. Bigger groups stand in three rows seen from above.
 - **English** covers A–Z. Listen for the departure and route letters and read the signal letter. At the station, tap the passenger carrying the requested letter or pick the matching button.
 - **हिन्दी** uses the same matching game with 50 Devanagari letters and combinations, including क्ष, त्र, ज्ञ and श्र. The game includes Noto Sans Devanagari for offline use. Each Hindi letter and question is played from recorded audio, so it works without a Hindi voice installed. Tap the repeat button to hear the letter again. See [Hindi audio](assets/hindi.md) for sources and credits.
 
@@ -107,6 +107,6 @@ Tap **Walk** before leaving the platform or while driving. Drag to look around a
 - `tools/phonics.mjs` uses FFmpeg to cut the 24 fps KidsTV123 source video into 26 MP4 files with the original sound. Run `node tools/phonics.mjs "/path/to/source.mp4"` to rebuild them. The video and music are by KidsTV123.
 - `tools/phonics-hindi.mjs` does the same for 45 Hindi letters from the 24 fps ChuChu TV source video. Run `node tools/phonics-hindi.mjs "/path/to/source.mp4"` to rebuild `assets/phonics/hindi/`. `hindi.js` lists which letter uses which clip. The video and music are by ChuChu TV.
 - `tools/loudness.mjs` sets every big-screen clip to the same loudness, close to the spoken clues, so no song is suddenly louder than the rest of the game. Run `node tools/loudness.mjs` after rebuilding any clips. It re-encodes only the sound.
-- `assets/listen.mp3` contains backup clues in 1.6-second slots for numbers 1–9, letters A–Z, red, blue and green, generated with macOS `say -v Samantha -r 145`.
+- `assets/listen.mp3` contains backup clues in 1.6-second slots for numbers 1–9, letters A–Z, red, blue and green, then numbers 10–20, generated with macOS `say -v Samantha -r 145`.
 - Run `node tools/offline.mjs` after changing any scenery texture or either audio file to update the local-file fallback. A web server loads the original files directly.
 - The included Three.js bundle uses Three.js 0.160.0. To rebuild, install three@0.160.0 and esbuild in a development environment and run `npx esbuild tools/three-kit.mjs --bundle --minify --outfile=assets/three-kit.js`. Runtime installation is unnecessary.

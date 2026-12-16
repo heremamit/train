@@ -163,8 +163,9 @@ function alpineWorld(host, names, length, route='valley', ride='train') {
   fill.position.set(-3,3,2);scene.add(fill);
   const faces=[0x7c4128,0xe0a677,0xffd2ad,0xb26b45].map(x=>paint(x));
   const clothes=[0xfaaa13,0x2e80bf,0xe54743,0x5c9c48,0x914980,0x23a892,0xee7738,0x6145bb,0x45adca];
-  for(let i=0;i<9;i++){
-    const person=group(scene),body=group(person),skin=faces[(i+1)%faces.length],coat=paint(clothes[i]);
+  // Thirteen people and nine animals: enough for twenty passengers to count.
+  for(let i=0;i<13;i++){
+    const person=group(scene),body=group(person),skin=faces[(i+1)%faces.length],coat=paint(clothes[i%clothes.length]);
     const joints=[];
     for(const side of [-1,1]){
       const leg=group(body,side*.115,.76,0);joints.push(leg);
@@ -284,13 +285,13 @@ function alpineWorld(host, names, length, route='valley', ride='train') {
   rider('penguin',1.35,penguin());
   rider('penguin',1.35,penguin());
   rider('panda',1.75,panda(),1.05);
-  people=crowd.slice(0,9);
+  people=crowd.slice(0,20);
   // A fresh mix of people and animals waits at each station.
   function chooseRiders(n){
     const humans=crowd.filter(p=>p.kind==='person'),animals=crowd.filter(p=>p.kind!=='person');
     const take=list=>list.splice(Math.floor(Math.random()*list.length),1)[0];
     people=[];
-    for(let i=0;i<9;i++)people.push(take(Math.random()<.5&&animals.length?animals:humans));
+    for(let i=0;i<20;i++)people.push(take(animals.length&&(Math.random()<.5||!humans.length)?animals:humans));
     // Make sure at least one animal rides whenever two or more passengers are waiting.
     if(n>1&&!people.slice(0,n).some(p=>p.kind!=='person'))people[Math.floor(Math.random()*n)]=take(animals);
     for(const p of crowd)p.person.visible=false;
@@ -383,14 +384,20 @@ function alpineWorld(host, names, length, route='valley', ride='train') {
   function placeRiders(state,time,x,y,z){
     const {s,leg,n,phase,elapsed,marked}=state;
     const boarding=phase==='boarding',counting=phase==='count'||boarding;
-    const compact=camera.aspect<.95 && n>3;
-    const cols=compact?Math.ceil(n/Math.ceil(n/3)):n;
+    // Up to ten wait in one line on a wide screen. Bigger groups, and any group
+    // on a tall screen, stand in up to three rows seen from above. The platform
+    // has room for three rows, so more passengers make the rows longer.
+    const compact=n>10 || camera.aspect<.95 && n>3;
+    const cols=compact?Math.ceil(n/Math.min(3,Math.ceil(n/3))):n;
     const rows=Math.ceil(n/cols);
+    // How far the overhead camera backs away to fit the longest row.
+    const far=max(1,.46*max(3,cols)/3/camera.aspect);
+    const pace=state.pace||.32;
     fill.visible=counting;
     const order=[...marked];
     for(const p of crowd)if(!people.includes(p))p.person.visible=false;
     people.forEach(({person,body,joints,badge},i)=>{
-      const t=boarding?smooth(elapsed,.32+i*.32,1.27+i*.32):0;
+      const t=boarding?smooth(elapsed,.32+i*pace,1.27+i*pace):0;
       person.visible=i<n && t<1 && (counting || !flying && s>(leg+1)*length-105);
       if(!person.visible)return;
       const row=Math.floor(i/cols);
@@ -407,12 +414,12 @@ function alpineWorld(host, names, length, route='valley', ride='train') {
       if(badge.visible){
         badge.material=badgeFor(state.riderLetters?.[i]??order.indexOf(i)+1);
         // Counteract the size of the passenger so every letter is equally prominent.
-        badge.scale.setScalar(state.riderLetters ? .66/person.scale.x : compact ? .46 : .43);
+        badge.scale.setScalar(state.riderLetters ? .66/person.scale.x : compact ? .46*min(1.5,far) : .43);
       }
       body.position.y=.012*sin(time*2+i)+.045*abs(sin(5*PI*t));
       joints.forEach((leg,j)=>leg.rotation.x=sin(t*PI*6+j*PI)*.55);
     });
-    return {compact,rows};
+    return {compact,rows,far};
   }
   // Keep video in a native player so local files work even when WebGL cannot
   // sample them. Project its 16:9 opening onto the same plane as the marquee.
@@ -1322,10 +1329,10 @@ function alpineWorld(host, names, length, route='valley', ride='train') {
     if(driving)signals[leg].lamp.position.y=state.cleared?3.94:5.68;
     if(state.lane!=null)junctions[leg][lane+1].lamp.material.color.set(0x45ff78);
     const boarding=phase==='boarding';
-    const doorTime=1.85+n*.32;
+    const doorTime=1.85+n*(state.pace||.32);
     for(const {door,z,dir} of doors)door.position.z=z+dir*.65*(boarding?smooth(elapsed,0,.42)*(1-smooth(elapsed,doorTime-.45,doorTime)):0);
     const curb=driving?-3.06:0;
-    const {compact,rows}=placeRiders(state,time,curb,(driving?.24:.79)+yAt((leg+1)*length),-(leg+1)*length+15.49);
+    const {compact,rows,far}=placeRiders(state,time,curb,(driving?.24:.79)+yAt((leg+1)*length),-(leg+1)*length+15.49);
     const zoom=max(1,1.32/camera.aspect);
     const motion=state.reduced?0:min(speed/21,1);
     const bob=motion*(sin(s*.53)*.009+sin(time*4.8)*.012);
@@ -1360,7 +1367,7 @@ function alpineWorld(host, names, length, route='valley', ride='train') {
       look.set(xAt(s),3.2,-s-26);
     }else if(counting){
       if(compact){
-        const mid=-3.12-(rows-1)*1.075,scale=max(1,.46/camera.aspect);
+        const mid=-3.12-(rows-1)*1.075,scale=far;
         from.set(mid-6.4*scale,9.35*scale,-s+15.49);
         look.set(mid-.67,1.33,-s+15.49);
       }else{

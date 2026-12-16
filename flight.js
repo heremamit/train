@@ -469,7 +469,7 @@ function flightWorld(kit,names,length,route,ride){
     tower.position.set(path(marker),y+(magic?0:3.5),startZ-marker);
     tower.visible=d>marker-750&&d<marker&&!state.cleared;
     approaches.visible=fork;approaches.position.set(0,y+2,z-126);
-    const {compact,rows}=placeRiders(state,time,x-1.17,.018,z-5.84);
+    const {compact,rows,far}=placeRiders(state,time,x-1.17,.018,z-5.84);
     const aspect=camera.aspect;
     camera.fov=54;
     if(sleigh&&depot){
@@ -490,7 +490,7 @@ function flightWorld(kit,names,length,route,ride){
       eye.set(x+16*distance,5.4*distance,z-21*distance);
       look.set(x-(parked?3:0),parked?.62:2.76,z);
     }else if(boarding){
-      const mid=compact?-3.12-(rows-1)*1.075:-3.7,scale=max(1,.46/aspect);
+      const mid=compact?-3.12-(rows-1)*1.075:-3.7,scale=far;
       const dist=compact?6.4*scale:max(5.7,(n*1.04+1.28)/(aspect*.99));
       eye.set(x-1.17+mid-dist,compact?9.35*scale:1.86,z-5.84);
       look.set(x-1.17+mid-(compact?.67:0),compact?.54:.33,z-5.84);

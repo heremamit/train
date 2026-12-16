@@ -18,7 +18,7 @@
   const persist=()=>{try{localStorage.setItem(key,JSON.stringify(settings))}catch{}};
   // Store whole Hindi graphemes, including the nasal signs and conjuncts.
   const subjects={
-    numbers:{title:'Number',unit:'numbers',items:[1,2,3,4,5,6,7,8,9]},
+    numbers:{title:'Number',unit:'numbers',items:Array.from({length:20},(_,i)=>i+1)},
     english:{title:'ABCD',unit:'English letters',items:Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ')},
     hindi:{title:'हिन्दी',unit:'Hindi letters',items:Object.keys(hindiLetters)}
   };
@@ -292,8 +292,8 @@
   }
   const chime=()=>[659,830,988].forEach((hz,i)=>note(hz,.45,.12,i*.13));
   // The listening questions need an audible clue even without a browser voice.
-  // listen.mp3 has uniform 1.6-second slots for 1–9, A–Z and the three colours.
-  const clips=[...subjects.numbers.items,...subjects.english.items,...colours];
+  // listen.mp3 has uniform 1.6-second slots for 1–9, A–Z, the three colours and then 10–20.
+  const clips=[...subjects.numbers.items.slice(0,9),...subjects.english.items,...colours,...subjects.numbers.items.slice(9)];
   let hindiVoice,clipBuffer,clipSource,voiceTimer,speechId=0;
   function quiet(){
     speechId++;
@@ -306,7 +306,7 @@
     if(id!==speechId)return;
     const slot=clips.indexOf(item);
     if(!ctx||slot<0)return notice('Speech unavailable');
-    clipBuffer??=fetch(window.railListen||'assets/listen.mp3?v=2')
+    clipBuffer??=fetch(window.railListen||'assets/listen.mp3?v=3')
       .then(r=>r.arrayBuffer()).then(data=>ctx.decodeAudioData(data)).catch(()=>null);
     const audio=await clipBuffer;
     if(id!==speechId)return;
@@ -566,6 +566,8 @@
     }
     state.departureLane=state.leg?(state.lane??0):0;
     state.lane=null;state.n=letters()?3:state.target;
+    // Big groups board faster so the wait for the ticket stays about the same.
+    state.pace=Math.min(.32,3.2/state.n);
     state.marked.clear();state.speed=0;instruments();power(1);
     const options=letters()?route.slice():practiceSets()[Math.floor((state.n-1)/3)];
     state.options=options;
@@ -861,7 +863,7 @@
         if(hindi())sayHindi('correct',item);else say('Yes! '+item+'! All aboard!');
       }else{
         const total=item+(item===1?' passenger':' passengers');
-        notice(total+' aboard!',1.85+item*.32);say(total+'! All aboard!');
+        notice(total+' aboard!',1.85+item*state.pace);say(total+'! All aboard!');
       }
     }else{
       const signal=state.phase==='signal';
@@ -1106,7 +1108,7 @@
     if(state.walking)stepWalk(dt);
     if(cruising())travel(dt);
     else if(['green','depart','switched'].includes(state.phase)&&state.elapsed>1.15)move();
-    else if(state.phase==='boarding'&&state.elapsed>2.05+state.n*.32)award();
+    else if(state.phase==='boarding'&&state.elapsed>2.05+state.n*state.pace)award();
     else if(state.phase==='shoo'&&state.elapsed>2.4){state.animal.gone=true;move()}
     const local=inDepot()?0:state.s-state.leg*length;
     $('#progress').style.width=(100*local/length)+'%';
@@ -1149,7 +1151,10 @@
     }
     if(k==='e'||(k==='escape'&&state.walking))toggleWalk();
     else if(k==='escape'||k==='p'){e.preventDefault();pause()}
-    else if(/^[1-9]$/.test(k))answer(+k);
+    // One key cannot type a two-digit answer, so 1 to 3 then pick by position.
+    else if(/^[1-9]$/.test(k)){
+      if(question()&&state.options?.some(n=>n>9))$('#choices').children[+k-1]?.click();else answer(+k);
+    }
     else if(k==='h')horn();
     else if(k==='b'&&(onSleigh()||settings.ride==='train'))bell();
     else if(k==='l')headlights();
