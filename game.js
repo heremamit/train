@@ -831,13 +831,11 @@
     if(state.phase==='count')say('How many passengers? Animals count too! Tap each one to count.',undefined,manual);
   }
   $('#repeat').onclick=replay;
-  let songTimer;
   function ask(name){
     state.view=0;phase(name);
-    // Fetching the song while the clue is spoken may make an iPad's sound break
-    // up, so let the voice finish first. A quicker answer loads it on the tap.
-    clearTimeout(songTimer);
-    songTimer=setTimeout(()=>{if(state.phase===name&&question())loadMovie(answerTarget())},4000);
+    // Load the song straight away, starting inside the tap that begins the ride.
+    // Delaying it stopped the big screen playing by itself, with sound, on iPad.
+    if(question())loadMovie(answerTarget());
     const car=driving(),{path}=rideInfo();
     $('#digit').textContent=name==='count'&&letters()?state.target:'';
     $('#repeat').classList.toggle('listen',listening());
@@ -945,7 +943,7 @@
     notice(kind==='cow'?'Bye bye, cow!':'Bye bye, sheep!',2);
     say(kind==='cow'?'Bye bye, cow!':'Bye bye, sheep!');
   }
-  // Load only the expected letter once its question has been spoken, ready to
+  // Load only the expected letter while its question is on screen, ready to
   // play on the giant screen as soon as the letter is chosen.
   // Numbers and the few Hindi letters the songs leave out have no clip.
   let afterMovie=null;
