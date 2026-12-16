@@ -362,7 +362,7 @@
   };
   $('#help').onclick=()=>{
     const listenHelp='<p>Listen and choose the answer. Tap the yellow speaker on the board to hear the clue again.</p>'+
-      (settings.subject==='english'?'<p>Choose the right letter to start. After 2 km, watch its song on the big screen!</p>':'');
+      (settings.subject==='english'?'<p>Choose the right letter to watch its song on the big screen, then off you go!</p>':'');
     const altitudeHelp='<p>Drag the altitude lever up or down to choose a height. Tap Auto to follow the route again. Landing is automatic.</p>';
     const activity=letters()?'At the station, tap the passenger carrying the letter on your ticket, or pick the matching letter below.':
       'At the station, count people and animals together, then choose the total.';
@@ -559,6 +559,7 @@
         [state.riderLetters[i],state.riderLetters[j]]=[state.riderLetters[j],state.riderLetters[i]];
       }
     }
+    if(settings.subject==='english')loadMovie(state.target);
     world.setLesson(state);ask('platform');
   }
   const heightControl=$('#heightControl'),lever=$('#heightLever'),autoHeight=$('#autoHeight');
@@ -807,7 +808,8 @@
       return;
     }
     if(listening())quiet();
-    if(state.phase==='platform'&&settings.subject==='english')queueMovie(item);
+    // The song is the reward for the departure letter, so it starts in the same tap.
+    if(state.phase==='platform'&&movie.hasAttribute('src')&&!movie.error)return showMovie();
     chime();
     if(state.phase==='track'){
       state.lane=state.options.indexOf(item)-1;
@@ -860,15 +862,13 @@
     notice(kind==='cow'?'Bye bye, cow!':'Bye bye, sheep!',2);
     say(kind==='cow'?'Bye bye, cow!':'Bye bye, sheep!');
   }
-  // Load only the earned letter. Each leg has one screen, 2 km from departure.
-  let movieAt=null;
-  function queueMovie(letter){
-    movieAt=state.s+2000;
+  // Load only this leg's letter while its question is on screen, ready to play
+  // on the giant screen as soon as the letter is chosen.
+  function loadMovie(letter){
     movie.setAttribute('aria-label','Phonics Song 2 · Letter '+letter+' · KidsTV123');
     movie.src='assets/phonics/'+letter+'.mp4';
   }
   function clearMovie(){
-    movieAt=null;
     if(!movie.hasAttribute('src'))return;
     movie.pause();movie.removeAttribute('src');movie.load();
   }
@@ -884,10 +884,9 @@
   function finishMovie(){
     if(!watching())return;
     clearMovie();
-    state.view=chosenView;phase('move');
+    move();
   }
   function showMovie(){
-    movieAt=null;
     quiet();rolling(0);
     state.view=1;phase('cinema');
     startMovie();
@@ -895,8 +894,8 @@
   movie.onended=finishMovie;
   movie.onerror=()=>{
     if(!movie.hasAttribute('src'))return;
-    if(watching())finishMovie();else clearMovie();
-    notice('Song unavailable',1.5);
+    if(!watching())return clearMovie();
+    finishMovie();notice('Song unavailable',1.5);
   };
   playMovie.onclick=startMovie;
   $('#skipClip').onclick=finishMovie;
@@ -1065,10 +1064,7 @@
     }
     if(messageTime>0 && (messageTime-=dt)<=0)notice('');
     if(state.walking)stepWalk(dt);
-    if(cruising()){
-      travel(dt);
-      if(movieAt!==null&&state.s>=movieAt)showMovie();
-    }
+    if(cruising())travel(dt);
     else if(['green','depart','switched'].includes(state.phase)&&state.elapsed>1.15)move();
     else if(state.phase==='boarding'&&state.elapsed>2.05+state.n*.32)award();
     else if(state.phase==='shoo'&&state.elapsed>2.4){state.animal.gone=true;move()}

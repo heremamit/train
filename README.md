@@ -16,9 +16,9 @@ In **Settings**, choose a group of three or leave **Auto** selected to practice 
 
 ## Phonics on the big screen
 
-Choose **English** and tap or type the right departure letter at a platform, stop or gate. After 2 km, the ride pauses at a giant screen for that letter’s part of [Phonics Song 2 (new version) by KidsTV123](https://www.youtube.com/watch?v=ffeZXPtTGC4). The ride continues automatically when the song clip ends. Tap **Continue** to skip it, or **Play song** if your browser requires a tap to start audio. The pause and sound controls work during the clip.
+Choose **English** and tap or type the right departure letter at a platform, stop or gate. A giant screen appears straight away and plays that letter’s part of [Phonics Song 2 (new version) by KidsTV123](https://www.youtube.com/watch?v=ffeZXPtTGC4). The ride sets off when the song clip ends. Tap **Continue** to skip it, or **Play song** if your browser requires a tap to start audio. The pause and sound controls work during the clip.
 
-Each leg has one screen. The game loads just the matching clip from `assets/phonics/` and works offline. A missing clip never prevents the ride from continuing.
+Each leg has one screen. The game loads just the matching clip from `assets/phonics/` and works offline. A missing clip never prevents the ride from setting off.
 
 ## Your first flight
 
