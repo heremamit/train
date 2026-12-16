@@ -4,21 +4,18 @@
 
 ## Recorded letters
 
-46 letters come from "Pronouncing the Hindi Alphabet" by Mansi Bajaj, part of [Hindi at the University of Texas at Austin](https://hindi.la.utexas.edu/resources/pronouncing-the-hindi-alphabet/). The site's resources are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Each row recording says its letters slowly and then again quickly. The game uses the slow reading, cut into one clip per letter with the volume evened out.
+49 letters are spoken by Shaifali Patwardhan in [Hindi Varnamala | Learn Hindi Alphabets : Swar, Vyanjan](https://www.youtube.com/watch?v=Zv55AD9yZKc) by Pebbles Nursery Rhymes 3D. She points at each letter on a chart and says it once. The game uses one clip per letter, cut between her pauses with the volume evened out.
 
-| Recording | Letters |
+| Part of the video | Letters |
 | --- | --- |
-| Vowels_Row1.mp3 | अ आ इ ई उ ऊ ऋ |
-| Vowels_Row2and3.mp3 | ए ऐ ओ औ अं अः |
-| Consonants_Row1.mp3 to Consonants_Row5.mp3 | क through म |
-| Consonants_Semivowels.mp3 | य र ल व |
-| Sibilants.mp3 | श ष स ह |
+| 0:22 to 0:44 | अ आ इ ई उ ऊ ए ऐ ओ औ अं अः ऋ |
+| 0:46 to 1:28 | क through ज्ञ, including क्ष and त्र |
 
-क्ष and ज्ञ aren't in those recordings. They are cut from [Hi-main-consonants.ogg](https://commons.wikimedia.org/wiki/File:Hi-main-consonants.ogg) by Spundun on Wikimedia Commons, licensed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+The recording and video belong to Pebbles. No reuse licence is stated for them.
 
 ## Synthesized clips
 
-No free recording of त्र or श्र was found, so those two letters and the instructions were made with Hindi text-to-speech. The stop and road clips for the car ride use the macOS Lekha voice:
+The video does not include श्र, so that letter and the instructions were made with Hindi text-to-speech. The stop and road clips for the car ride use the macOS Lekha voice:
 
 | Clip | Text |
 | --- | --- |
@@ -37,7 +34,7 @@ No free recording of त्र or श्र was found, so those two letters and 
 
 ## License
 
-hindi.mp3 combines the recordings above. It is shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), with credit to Mansi Bajaj and the University of Texas at Austin, and to Spundun.
+hindi.mp3 combines the Pebbles letter recordings with the synthesized clips. The letter recordings remain the property of Pebbles and are not under an open licence, so the file as a whole is not freely reusable. Earlier versions used CC-licensed recordings from the University of Texas at Austin and Wikimedia Commons instead.
 
 ## Updating
 

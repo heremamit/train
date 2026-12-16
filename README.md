@@ -18,6 +18,8 @@ In **Settings**, choose a group of three or leave **Auto** selected to practice 
 
 Choose **English**. Every time you pick the right letter — at a platform, stop or gate, at a signal or sky sign, at a junction, and when finding the rider — a giant screen appears straight away and plays that letter’s part of [Phonics Song 2 (new version) by KidsTV123](https://www.youtube.com/watch?v=ffeZXPtTGC4). The ride carries on when the song clip ends. Tap **Continue** to skip it, or **Play song** if your browser requires a tap to start audio. The pause and sound controls work during the clip.
 
+**हिन्दी** rides work the same way, with each letter’s verse from the Hindi Varnamala Geet songs “अ से अनार” and “क से कमल” in [ChuChu TV’s Hindi rhymes video](https://www.youtube.com/watch?v=sCZT-qqCEAg). Those songs have no verse for ङ, ञ, ण, न or श्र, so those five letters carry on without the screen.
+
 The game loads just the matching clip from `assets/phonics/` and works offline. A missing clip never prevents the ride from carrying on.
 
 ## Your first flight
@@ -55,7 +57,7 @@ Tap **Auto** to follow the route again. Your setting carries through the sky sig
 ## Your first train ride
 
 1. Select **Start ride**, choose one of 12 trains, pick 1, 2 or 3 coaches and press **Drive this train**. The fleet has an electric express, steam engine, bullet train, diesel, metro, tram, snowplough, maglev, rescue train, cog railway, rainbow toy train and double-decker. Each has its own body and horn, whistle, bell, chime or siren.
-2. Listen for your platform to depart. Hold the green **Go** pedal on the open line to reach 450 km/h in any train. The Comet Glide maglev can go up to 600 km/h. Hold the red **Brake** pedal to slow down or release both pedals to coast. Each leg is 6 km long, for 18 km across three legs. The route mixes long straightaways with sweeping bends. Cross a 1.2 km viaduct on the second leg and an 800 m tunnel on the last. The train still slows down by itself for animals, signals, junctions and stations.
+2. Listen for your platform to depart. Hold the green **Go** pedal on the open line to reach 450 km/h, the top speed of every train. Hold the red **Brake** pedal to slow down or release both pedals to coast. Each leg is 4.2 km long, for 12.6 km across three legs. The route mixes long straightaways with sweeping bends. Cross an 840 m viaduct on the second leg and a 560 m tunnel on the last. The train still slows down by itself for animals, signals, junctions and stations.
 3. On one of the first two legs a cow or a flock of sheep stands on the line. Toot the horn to send them back to the meadow.
 4. Read the signal. At the junction the three tracks have red, blue and green signs. Listen for the requested track. Tap its sign above the rails or pick the matching button below. Your train follows that branch until the tracks rejoin.
 5. In letter modes, find the matching passenger. In Numbers, count passengers and pick the total. People, dogs, cats, bunnies, penguins and a panda wait on the platform, and every one counts. Tap each passenger to mark them as you count. A wrong answer keeps the question open for another try. Finish all three legs to reach Summit. In daylight the headlights start off, so remember to switch them on when the game warns you about the summit tunnel.
@@ -103,6 +105,8 @@ Tap **Walk** before leaving the platform or while driving. Drag to look around a
 - `trains.js` defines the fleet and builds the additional engines. `cab.js` builds the walkable cab and its controls.
 - `assets/express.png` is the original project artwork. [Scenery notes](assets/scenery.md) list the generated textures and prompts.
 - `tools/phonics.mjs` uses FFmpeg to cut the 24 fps KidsTV123 source video into 26 MP4 files with the original sound. Run `node tools/phonics.mjs "/path/to/source.mp4"` to rebuild them. The video and music are by KidsTV123.
+- `tools/phonics-hindi.mjs` does the same for 45 Hindi letters from the 24 fps ChuChu TV source video. Run `node tools/phonics-hindi.mjs "/path/to/source.mp4"` to rebuild `assets/phonics/hindi/`. `hindi.js` lists which letter uses which clip. The video and music are by ChuChu TV.
+- `tools/loudness.mjs` sets every big-screen clip to the same loudness, close to the spoken clues, so no song is suddenly louder than the rest of the game. Run `node tools/loudness.mjs` after rebuilding any clips. It re-encodes only the sound.
 - `assets/listen.mp3` contains backup clues in 1.6-second slots for numbers 1–9, letters A–Z, red, blue and green, generated with macOS `say -v Samantha -r 145`.
 - Run `node tools/offline.mjs` after changing any scenery texture or either audio file to update the local-file fallback. A web server loads the original files directly.
 - The included Three.js bundle uses Three.js 0.160.0. To rebuild, install three@0.160.0 and esbuild in a development environment and run `npx esbuild tools/three-kit.mjs --bundle --minify --outfile=assets/three-kit.js`. Runtime installation is unnecessary.

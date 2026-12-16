@@ -460,6 +460,9 @@ function alpineWorld(host, names, length, route='valley', ride='train') {
   // The same alignment drives the track mesh, rolling stock and all cameras.
   // Each loop has a straight approach, turnout and a return to the main line.
   // Each leg starts with a long winding run. The animal, signal and junction sit in the last 300 m before the next station.
+  // Bends, the sea tube, viaduct and tunnel were laid out for a 6 km leg and
+  // keep their proportions on a shorter one.
+  const reach=length/6000;
   const lead=length-300;
   const localAt=s=>s-length*Math.floor(s/length);
   const featureAt=s=>localAt(s)-lead;
@@ -477,7 +480,7 @@ function alpineWorld(host, names, length, route='valley', ride='train') {
     // Leave long straightaways between the bends and ease back onto the
     // station alignment before the signal. Gentle curves suit the faster trains.
     const run=(a,b)=>smooth(u0,a,a+300)*(1-smooth(u0,b-300,b));
-    const wind=s<0?0:-side*36*sin(2*PI*u0/1200)*(run(900,3300)+run(4400,lead));
+    const wind=s<0?0:-side*36*sin(2*PI*u0/1200)*(run(900*reach,3300*reach)+run(4400*reach,lead));
     if(driving&&lane){
       const merge=smooth(u,151,165)*(1-smooth(u,226,244));
       return bend+wind+lane*laneCentre(s)*merge;
@@ -487,7 +490,7 @@ function alpineWorld(host, names, length, route='valley', ride='train') {
   const yaw=(s,lane=0)=>-Math.atan(xAt(s+.5,lane)-xAt(s-.5,lane));
   const curvature=(s,lane)=>(yaw(s+3,lane)-yaw(s-3,lane))*cos(yaw(s,lane))/6;
   // Sea mode dives into a glass tube on the seabed for the middle of every leg.
-  const diveLo=700,diveHi=3100,depth=16,seaLevel=-.6;
+  const diveLo=700*reach,diveHi=3100*reach,depth=16,seaLevel=-.6;
   const coastAt=s=>!sea||s<0||s>=end?0:smooth(localAt(s),diveLo-260,diveLo+60)*(1-smooth(localAt(s),diveHi-60,diveHi+260));
   const tubeAt=s=>sea&&s>0&&s<end&&localAt(s)>diveLo-12&&localAt(s)<diveHi+12;
   // Mountain mode climbs between stations and stays level along every platform.
@@ -512,7 +515,7 @@ function alpineWorld(host, names, length, route='valley', ride='train') {
   }
   const lake = (s,x) => mountain||sea?0:smooth(s,length,length+100)*(1-smooth(s,2*length-66,2*length+12))*smooth(x,-52,-2);
   // The viaduct crosses the lake (or the mountain gorge) on the second leg.
-  const bridgeLo=length+2100,bridgeHi=bridgeLo+1200;
+  const bridgeLo=length+2100*reach,bridgeHi=bridgeLo+1200*reach;
   const bridge = s=>sea?0:smooth(s,bridgeLo,bridgeLo+31)*(1-smooth(s,bridgeHi-30,bridgeHi));
   const gorgeFloor=-32;
   const height=(s,x)=>{
@@ -636,7 +639,7 @@ function alpineWorld(host, names, length, route='valley', ride='train') {
     return {lay,asphalt};
   }
   const road=driving?buildRoad():null;
-  const entrance=length*2+3400,exit=entrance+800;
+  const entrance=length*2+3400*reach,exit=entrance+800*reach;
   const inTunnel=s=>s>=entrance && s<=exit;
   const tunnel=group(scene);
   const blocks=draw(512,512,(c,w,h)=>{

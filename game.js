@@ -3,7 +3,8 @@
   const routes={valley:['Pine Valley','Lakeview','High Pass','Summit'],mountain:['Pine Valley','Eagle Ledge','Glacier Gorge','Summit Peak'],
     sea:['Sunny Beach','Coral Reef','Turtle Bay','Lighthouse Point']};
   const routeNames={valley:'Valley',mountain:'Mountain',sea:'Sea'};
-  const trainLength=6000;
+  // A rail leg is 30 % shorter than a road leg, which keeps its 6 km.
+  const trainLength=4200,roadLength=6000;
   let length=trainLength;
   let names=routes.valley;
   const key='alpineRailway.v1';
@@ -59,7 +60,7 @@
     settings.ride=ride;
     const fly=flying(),car=driving(),broom=onBroom(),{vehicle,brand,icon}=rideInfo();
     const choice=broom?'rider':vehicle;
-    length=fly?flightLength:trainLength;
+    length=fly?flightLength:car?roadLength:trainLength;
     document.body.classList.toggle('flying',fly);
     document.body.classList.toggle('broom',broom);
     document.body.classList.toggle('sleigh',onSleigh());
@@ -286,7 +287,7 @@
     if(id!==speechId)return;
     const slot=clips.indexOf(item);
     if(!ctx||slot<0)return notice('Speech unavailable');
-    clipBuffer??=fetch(window.railListen||'assets/listen.mp3')
+    clipBuffer??=fetch(window.railListen||'assets/listen.mp3?v=2')
       .then(r=>r.arrayBuffer()).then(data=>ctx.decodeAudioData(data)).catch(()=>null);
     const audio=await clipBuffer;
     if(id!==speechId)return;
@@ -362,7 +363,7 @@
   };
   $('#help').onclick=()=>{
     const listenHelp='<p>Listen and choose the answer. Tap the yellow speaker on the board to hear the clue again.</p>'+
-      (settings.subject==='english'?'<p>Every time you choose the right letter, watch its song on the big screen!</p>':'');
+      (letters()?'<p>Every time you choose the right letter, watch its song on the big screen!</p>':'');
     const altitudeHelp='<p>Drag the altitude lever up or down to choose a height. Tap Auto to follow the route again. Landing is automatic.</p>';
     const activity=letters()?'At the station, tap the passenger carrying the letter on your ticket, or pick the matching letter below.':
       'At the station, count people and animals together, then choose the total.';
@@ -762,7 +763,7 @@
   $('#repeat').onclick=replay;
   function ask(name){
     state.view=0;phase(name);
-    if(settings.subject==='english'&&question())loadMovie(answerTarget());
+    if(question())loadMovie(answerTarget());
     const car=driving(),{path}=rideInfo();
     $('#digit').textContent=name==='count'&&letters()?state.target:'';
     $('#repeat').classList.toggle('listen',listening());
@@ -810,9 +811,8 @@
     if(listening())quiet();
     // Every right letter is sung on the big screen in the same tap, wherever
     // it is chosen. The ride carries on from there when the song ends.
-    if(settings.subject==='english'){
+    if(loadMovie(item)){
       const from=state.phase;
-      loadMovie(item);
       if(from==='track')state.lane=state.options.indexOf(item)-1;
       if(from==='signal')state.cleared=true;
       return showMovie(from!=='count'?move:()=>{
@@ -873,12 +873,18 @@
   }
   // Load only the expected letter while its question is on screen, ready to
   // play on the giant screen as soon as the letter is chosen.
+  // Numbers and the few Hindi letters the songs leave out have no clip.
   let afterMovie=null;
   function loadMovie(letter){
-    const src='assets/phonics/'+letter+'.mp4';
-    if(movie.getAttribute('src')===src)return;
-    movie.setAttribute('aria-label','Phonics Song 2 · Letter '+letter+' · KidsTV123');
+    const name=hindi()?hindiClips[letter]:letter,english=settings.subject==='english';
+    if(!name||!english&&!hindi()){clearMovie();return false}
+    const src='assets/phonics/'+(english?'':'hindi/')+name+'.mp4?v=2';
+    if(movie.getAttribute('src')===src)return true;
+    movie.setAttribute('aria-label',english?'Phonics Song 2 · Letter '+letter+' · KidsTV123':
+      'Hindi Varnamala Geet · '+letter+' · ChuChu TV');
+    movie.lang=english?'en':'hi';
     movie.src=src;
+    return true;
   }
   function clearMovie(){
     if(!movie.hasAttribute('src'))return;
