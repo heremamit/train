@@ -142,16 +142,29 @@
     motor=ctx.createOscillator();motor.type='triangle';
     whine=ctx.createGain();whine.gain.value=0;motor.connect(whine).connect(master);motor.start();
   }
+  // Sleep, a call or a change of speakers can pause the audio engine while the
+  // sound button still shows on. Any tap or key, or returning to the tab, wakes it.
+  const wake=()=>{if(ctx&&ctx.state!=='running')ctx.resume()?.catch?.(()=>{})};
+  addEventListener('pointerdown',wake,true);addEventListener('keydown',wake,true);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake()});
+  // rolling() runs every frame. Schedule a change only when a target really
+  // moves, so a long ride never piles up automation and chokes the audio thread.
+  const aimed=new Map();
+  function aim(param,value,t,ease,step=.002){
+    const target=Math.round(value/step)*step;
+    if(aimed.get(param)===target)return;
+    aimed.set(param,target);param.setTargetAtTime(target,t,ease);
+  }
   function rolling(v){
     if(!ctx)return;
     const t=ctx.currentTime;
     const reflection=world?.inTunnel?.(state.s) ? 1 : world?.inTube?.(state.s) ? .47 : 0;
-    echo.gain.setTargetAtTime(reflection,t,.16);
+    aim(echo.gain,reflection,t,.16);
     if(flying()){
       const power=Math.min(1,v*3.6/vehicle().speed);
-      wind.gain.setTargetAtTime(power*.26,t,.25);filter.frequency.setTargetAtTime(400+power*1400,t,.2);
-      whine.gain.setTargetAtTime(magicFlight()?0:power*.043,t,.26);
-      motor.frequency.setTargetAtTime((vehicle()?.prop?47:126)*(1+power*1.4),t,.29);
+      aim(wind.gain,power*.26,t,.25);aim(filter.frequency,400+power*1400,t,.2,1);
+      aim(whine.gain,magicFlight()?0:power*.043,t,.26);
+      aim(motor.frequency,(vehicle()?.prop?47:126)*(1+power*1.4),t,.29,1);
       return;
     }
     if(driving()){
@@ -161,15 +174,15 @@
       const shift=[.21,.35,.51,.69,.85,1].find(f=>ratio<=f)||1;
       const load=state.power===2?1:.52;
       const redline=car.length>7?103:car.model==='racer'?315:car.pull>6?228:167;
-      wind.gain.setTargetAtTime(Math.min(.21,v*.0045),t,.19);
-      filter.frequency.setTargetAtTime(190+Math.min(v,80)*17,t,.19);
-      whine.gain.setTargetAtTime(v>.1?.064*load:0,t,.085);
-      motor.frequency.setTargetAtTime(32+(redline-32)*ratio/shift,t,.12);
+      aim(wind.gain,Math.min(.21,v*.0045),t,.19);
+      aim(filter.frequency,190+Math.min(v,80)*17,t,.19,1);
+      aim(whine.gain,v>.1?.064*load:0,t,.085);
+      aim(motor.frequency,32+(redline-32)*ratio/shift,t,.12,1);
       return;
     }
     // Rumble and wind level off at high speed so the maglev stays pleasant to hear.
-    wind.gain.setTargetAtTime(Math.min(.32,v*.014),t,.12);filter.frequency.setTargetAtTime(180+Math.min(v,60)*23,t,.12);
-    whine.gain.setTargetAtTime(Math.min(.047,v*.005),t,.08);motor.frequency.setTargetAtTime(54+Math.min(v,40)*5.6+Math.max(0,v-40)*2,t,.12);
+    aim(wind.gain,Math.min(.32,v*.014),t,.12);aim(filter.frequency,180+Math.min(v,60)*23,t,.12,1);
+    aim(whine.gain,Math.min(.047,v*.005),t,.08);aim(motor.frequency,54+Math.min(v,40)*5.6+Math.max(0,v-40)*2,t,.12,1);
   }
   function note(hz,duration,volume,delay=0,type='sine'){
     if(!ctx||!settings.sound)return;
