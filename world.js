@@ -1,5 +1,6 @@
 // Coordinates are in metres. The line runs towards -Z, with a level approach at each platform.
-function alpineWorld(host, names, length, route='valley', flying=false, driving=false) {
+function alpineWorld(host, names, length, route='valley', ride='train') {
+  const flying=ride==='flight'||ride==='broom',driving=ride==='car';
   const mountain = route==='mountain', sea = route==='sea';
   const { THREE:T, RoundedBoxGeometry } = window.RailKit;
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(58,1,.08,1800);
@@ -376,7 +377,7 @@ function alpineWorld(host, names, length, route='valley', flying=false, driving=
       const column=i%cols-(min(cols,n-row*cols)-1)/2;
       const offset=column*(compact?1.26:1.03);
       const startX=compact?-3.12-row*2.15:-3.7;
-      if(flying){
+      if(ride==='flight'){
         const climb=smooth(t,.46,1);
         person.position.set(x+startX+(-2.59-startX)*min(1,t/.46)+2.4*climb,
           y+1.6*climb,z+offset*max(0,1-t/.46));
@@ -396,7 +397,7 @@ function alpineWorld(host, names, length, route='valley', flying=false, driving=
   if(flying){
     return flightWorld({T,scene,camera,renderer,sky,sun,stars,water,pine,warmWindows,ground,shadow,concrete,
       paint,flat,enamel,draw,group,box,mesh,beam,oval,batch,iron,steel,dark,rubber,glass,cream,red,chalk,navy,yellow,
-      label,lessonSign,trackSign,chooseRiders,placeRiders,hitPassenger,rand,snowfall,setWeather,dispose},names,length,route);
+      label,lessonSign,trackSign,chooseRiders,placeRiders,hitPassenger,rand,snowfall,setWeather,dispose},names,length,route,ride);
   }
   seed=scenerySeed;
   // The same alignment drives the track mesh, rolling stock and all cameras.
@@ -1397,6 +1398,6 @@ function alpineWorld(host, names, length, route='valley', flying=false, driving=
     removeEventListener('resize',resize);
     renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();
   }
-  return {route,driving,dispose,lead,curvature,inTube:tubeAt,diveAt:sea?diveLo:null,grade:s=>yAt(s+1)-yAt(s),render,setLesson,hitPassenger,hitTrack,hitAnimal,inTunnel,advance,setWeather,tunnelAt,animalAt,
+  return {route,ride,dispose,lead,curvature,inTube:tubeAt,diveAt:sea?diveLo:null,grade:s=>yAt(s+1)-yAt(s),render,setLesson,hitPassenger,hitTrack,hitAnimal,inTunnel,advance,setWeather,tunnelAt,animalAt,
     hitControl:interior.hit};
 }

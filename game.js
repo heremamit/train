@@ -7,7 +7,7 @@
   let length=trainLength;
   let names=routes.valley;
   const key='alpineRailway.v1';
-  const settings={ride:'train',plane:0,car:0,subject:'numbers',english:{tickets:[],range:0},hindi:{tickets:[],range:0},tickets:[],sound:true,speech:true,range:0,train:0,trackMode:'number',coaches:3,time:0,snow:false,route:'valley'};
+  const settings={ride:'train',broom:0,plane:0,car:0,subject:'numbers',english:{tickets:[],range:0},hindi:{tickets:[],range:0},tickets:[],sound:true,speech:true,range:0,train:0,trackMode:'number',coaches:3,time:0,snow:false,route:'valley'};
   try { Object.assign(settings,JSON.parse(localStorage.getItem(key))); } catch {}
   // Older saves stored a single free-choice switch for the junction.
   if('freeTracks' in settings){if(settings.freeTracks)settings.trackMode='free';delete settings.freeTracks}
@@ -21,15 +21,23 @@
     english:{title:'ABCD',unit:'English letters',items:Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ')},
     hindi:{title:'हिन्दी',unit:'Hindi letters',items:Object.keys(hindiLetters)}
   };
-  const flying=()=>settings.ride==='flight';
+  const onBroom=()=>settings.ride==='broom';
+  const flying=()=>settings.ride==='flight'||onBroom();
   const driving=()=>settings.ride==='car';
-  // Planes don't dive, so a flight on the sea route uses the valley.
+  // Both kinds of flight use the valley when coming from a sea ride.
   const worldRoute=()=>flying()&&settings.route==='sea'?'valley':settings.route;
-  const fleet=()=>flying()?aircraft:driving()?autos:trains;
-  // Which saved choice belongs to the current ride: state.plane, state.car or state.train.
-  const slot=()=>flying()?'plane':driving()?'car':'train';
-  // Words for the stops, which change with the kind of ride.
-  const words=()=>flying()?{vehicle:'plane',stop:'gate',path:'runway'}:driving()?{vehicle:'car',stop:'stop',path:'road'}:{vehicle:'train',stop:'platform',path:'track'};
+  // The plane selection predates ride IDs and is saved under "plane".
+  const rides={
+    train:{fleet:trains,vehicle:'train',path:'track',brand:'Alpine Railway',icon:'train',views:['Driver’s cab','Outside','Passenger window']},
+    car:{fleet:autos,vehicle:'car',path:'road',brand:'Alpine Roads',icon:'car',views:['Driver’s seat','Outside','Side window']},
+    flight:{fleet:aircraft,vehicle:'plane',path:'runway',brand:'Alpine Air',icon:'aircraft',views:['Cockpit','Outside','Wing view']},
+    broom:{fleet:broomRiders,vehicle:'broom',path:'runway',brand:'Alpine Magic',icon:'broom',views:['Rider’s eyes','Chase view','Alongside']}
+  };
+  const rideInfo=()=>rides[settings.ride];
+  const fleet=()=>rideInfo().fleet;
+  const slot=()=>settings.ride==='flight'?'plane':settings.ride;
+  const rideAction=()=>onBroom()?'Fly a broom':(flying()?'Fly':'Drive')+' the '+rideInfo().vehicle;
+  const lightName=()=>onBroom()?'Broom light':flying()?'Landing lights':'Headlights';
   const letters=()=>settings.subject!=='numbers';
   const hindi=()=>settings.subject==='hindi';
   const subject=()=>subjects[settings.subject];
@@ -40,35 +48,37 @@
     document.querySelectorAll('[data-subject]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.subject===settings.subject));
     $('#subjectTitle').textContent=subject().title;
     $('#subjectTitle').lang=hindi()?'hi':'en';
-    $('#tagline').textContent=(flying()?'Fly the plane. Collect ':driving()?'Drive the car. Collect ':'Drive the train. Collect ')+subject().unit+'.';
-    document.title=subject().title+' Express • '+(flying()?'Alpine Air':driving()?'Alpine Roads':'Alpine Railway');
+    $('#tagline').textContent=rideAction()+'. Collect '+subject().unit+'.';
+    document.title=subject().title+' Express • '+rideInfo().brand;
     $('#choices').lang=$('#digit').lang=hindi()?'hi':'en';
   }
   function setRide(ride){
     settings.ride=ride;
-    const fly=flying(),car=driving(),{vehicle}=words();
+    const fly=flying(),car=driving(),broom=onBroom(),{vehicle,brand,icon}=rideInfo();
+    const choice=broom?'rider':vehicle;
     length=fly?flightLength:trainLength;
     document.body.classList.toggle('flying',fly);
+    document.body.classList.toggle('broom',broom);
     document.body.classList.toggle('driving',car);
     document.querySelectorAll('[data-ride]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ride===ride));
-    $('.brand b').textContent=fly?'Alpine Air':car?'Alpine Roads':'Alpine Railway';
-    $('.brand use').setAttribute('href',fly?'#aircraft':car?'#car':'#train');
+    $('.brand b').textContent=brand;
+    $('.brand use').setAttribute('href','#'+icon);
     $('#start span').textContent=fly?'Start flight':car?'Start drive':'Start ride';
-    $('#driveTrain span').textContent=fly?'Fly this plane':'Drive this '+vehicle;
-    $('#depot h2').textContent='Choose your '+vehicle;
+    $('#driveTrain span').textContent=(fly?'Fly':'Drive')+' this '+vehicle;
+    $('#depot h2').textContent='Choose your '+choice;
     for(const [id,label] of Object.entries({
-      ride:fly?'Fly the plane':'Drive the '+vehicle,depot:$('#depot h2').textContent,
-      previous:'Previous '+vehicle,following:'Next '+vehicle,
-      gasPedal:fly?'Increase thrust':'Accelerator pedal',brakePedal:fly?'Slow down':'Brake pedal',
-      lights:fly?'Landing lights':'Headlights'
+      ride:rideAction(),depot:$('#depot h2').textContent,
+      previous:'Previous '+choice,following:'Next '+choice,
+      gasPedal:broom?'Boost':fly?'Increase thrust':'Accelerator pedal',brakePedal:fly?'Slow down':'Brake pedal',
+      lights:lightName()
     }))$('#'+id).setAttribute('aria-label',label);
-    $('#lights').title=fly?'Landing lights (L)':'Headlights (L)';
-    $('#gasPedal span').textContent=fly?'Thrust':'Go';
+    $('#lights').title=lightName()+' (L)';
+    $('#gasPedal span').textContent=broom?'Boost':fly?'Thrust':'Go';
     $('#brakePedal span').textContent=fly?'Slow':'Brake';
     $('#altitude').hidden=!fly;
     selectSubject(settings.subject);
   }
-  setRide(flying()?'flight':driving()?'car':'train');
+  setRide(Object.hasOwn(rides,settings.ride)?settings.ride:'train');
   document.querySelectorAll('[data-ride]').forEach(b=>b.onclick=()=>{setRide(b.dataset.ride);persist()});
   document.querySelectorAll('[data-subject]').forEach(b=>b.onclick=()=>{
     selectSubject(b.dataset.subject);persist();
@@ -133,7 +143,7 @@
     if(flying()){
       const power=Math.min(1,v*3.6/vehicle().speed);
       wind.gain.setTargetAtTime(power*.26,t,.25);filter.frequency.setTargetAtTime(400+power*1400,t,.2);
-      whine.gain.setTargetAtTime(power*.043,t,.26);
+      whine.gain.setTargetAtTime(onBroom()?0:power*.043,t,.26);
       motor.frequency.setTargetAtTime((vehicle()?.prop?47:126)*(1+power*1.4),t,.29);
       return;
     }
@@ -226,7 +236,7 @@
     nudge('#lights',false);
     note(440,.08,.065);
     const dark=state.tunnelHint&&state.s<world.tunnelAt+70 || settings.time===2;
-    notice(flying()?'Landing lights '+(state.lights?'on':'off'):state.lights?(dark?'Now we can see!':'Headlights on'):'Headlights off',1.2);
+    notice(flying()?lightName()+' '+(state.lights?'on':'off'):state.lights?(dark?'Now we can see!':'Headlights on'):'Headlights off',1.2);
     if(state.lights&&dark)say('Now we can see!');
   }
   // Time of day and snow apply to the ride straight away and are remembered.
@@ -298,8 +308,12 @@
       dialog('How to drive','<p>Pick a car, then match the sign at the stop. Hold the green pedal to speed up and the red pedal to brake. The car slows for bends and stops automatically at traffic lights, forks and passenger stops.</p><p>Match the traffic light, then choose the requested road at the fork. Beep the horn if an animal is on the road! Try the Mountain road, or Sea to drive through the glass tunnel under the water.</p><p>'+activity+' Earn a ticket at each stop.</p>'+action('again','Start drive',true));
       return;
     }
+    if(onBroom()){
+      dialog('How to fly a broom','<p>Choose a rider and match the gate sign to take off. Hold Boost to speed up or Slow to glide. Your broom steers and lands automatically.</p><p>Match the sky sign, then choose a runway. Tap the camera to fly alongside your rider, see through their eyes or follow from behind.</p><p>'+activity+' Earn a ticket at each stop.</p>'+action('again','Start flight',true));
+      $('#again').onclick=start;return;
+    }
     if(flying()){
-      dialog('How to fly','<p>Pick a plane and match your gate sign. Hold Thrust to speed up or Slow to ease off. Your plane takes off and lands automatically.</p><p>Match the sky marker and choose a runway by tapping its sign or the matching button. Use the camera for cockpit, outside and wing views.</p><p>'+activity+' Your tickets count on both trains and flights.</p>'+action('again','Start flight',true));
+      dialog('How to fly','<p>Pick a plane and match your gate sign. Hold Thrust to speed up or Slow to ease off. Your plane takes off and lands automatically.</p><p>Match the sky marker and choose a runway by tapping its sign or the matching button. Use the camera for cockpit, outside and wing views.</p><p>'+activity+' Your tickets count on every ride.</p>'+action('again','Start flight',true));
       $('#again').onclick=start;return;
     }
     dialog('How to play','<p>Choose Numbers, English or हिन्दी on the main menu. Pick a train and its coaches, then match the platform sign.</p><p>Hold the green pedal to speed up and the red pedal to brake. The train stops at signals and stations by itself. Match the signal, then choose the requested track. Toot the horn if an animal blocks the line!</p><p>Pick Mountain for a steeper ride, or Sea to ride under the water past fish and turtles. Switch on the lights before the tunnel. Try day, sunset, night and snow with the buttons on the left.</p><p>'+activity+' Earn a ticket at each stop.</p>'+action('again',$('#start span').textContent,true));
@@ -357,10 +371,11 @@
       await document.fonts.load('800 138px Devanagari','अ').catch(()=>{});
     }
     if(playing())return;
-    if((!world||world.route!==worldRoute()||!!world.flying!==flying()||!!world.driving!==driving())&&!buildWorld())return;
+    if((!world||world.route!==worldRoute()||world.ride!==settings.ride)&&!buildWorld())return;
     markRoute();
     state.train=trains[settings.train]?settings.train:0;
     state.plane=aircraft[settings.plane]?settings.plane:0;
+    state.broom=broomRiders[settings.broom]?settings.broom:0;
     state.car=autos[settings.car]?settings.car:0;
     state.departureLane=0;
     buildPicker();
@@ -379,7 +394,7 @@
     names=routes[worldRoute()];
     try{
       world?.dispose();world=null;
-      world=alpineWorld($('#viewport'),names,length,worldRoute(),flying(),driving());
+      world=alpineWorld($('#viewport'),names,length,worldRoute(),settings.ride);
     }catch(e){
       console.error(e);
       dialog(flying()?'Flight unavailable':driving()?'Car unavailable':'Train unavailable','<p>The 3D ride needs WebGL. Try a browser with hardware acceleration.</p><a href="numbers.html">Classic number game ↗</a>');
@@ -397,7 +412,7 @@
     settings.route=b.dataset.route;persist();
     buildWorld();note({mountain:330,sea:440}[settings.route]||523,.18,.07);
     if(flying())return say(settings.route==='mountain'?'Mountain flight!':'Valley flight!');
-    const {vehicle}=words();
+    const {vehicle}=rideInfo();
     say({mountain:'Mountain mode! The '+vehicle+' will climb up high.',sea:'Sea route! The '+vehicle+' will dive under the water to see the fish.'}[settings.route]||'Valley ride!');
   });
   function selectVehicle(index){
@@ -414,7 +429,7 @@
     $('#fleet').replaceChildren();
     fleet().forEach((spec,i)=>{
       const button=document.createElement('button');
-      const icon=flying()?'aircraft':driving()?'car-'+spec.icon:'tr-'+spec.icon;
+      const icon=flying()?rideInfo().icon:driving()?'car-'+spec.icon:'tr-'+spec.icon;
       button.innerHTML='<svg aria-hidden="true"><use href="#'+icon+'"/></svg><span>'+spec.type+'</span>';
       button.style.setProperty('--paint','#'+spec.color.toString(16).padStart(6,'0'));
       button.onclick=()=>selectVehicle(i);$('#fleet').append(button);
@@ -584,7 +599,7 @@
     $('#view').hidden=walking||!cruising();
     $('#walk').hidden=walking||!walkAllowed();
     $('#cabTools').hidden=!walking;
-    $('#frame').hidden=flying()?(!cruising()||state.view!==2):
+    $('#frame').hidden=flying()?(onBroom()||!cruising()||state.view!==2):
       walking||!['move','signal','green'].includes(state.phase)||state.view===1;
     $('#frame').className=cruising()&&state.view===2?'window':'';
     $('#switches').hidden=inDepot()||['track','switched','count','boarding'].includes(state.phase);
@@ -604,12 +619,12 @@
     if(!cruising()||state.walking)return;
     state.pan=state.tilt=0;chosenView=state.view=(state.view+1)%3;
     layout();
-    notice((flying()?['Cockpit','Outside','Wing view']:driving()?['Driver’s seat','Outside','Side window']:['Driver’s cab','Outside','Passenger window'])[state.view],1.25);
+    notice(rideInfo().views[state.view],1.25);
   }
   $('#view').onclick=switchView;
   function repeat(){
     if(state.walking)return;
-    const fly=flying(),car=driving(),mode=settings.trackMode,{stop,path}=words();
+    const fly=flying(),car=driving(),mode=settings.trackMode,{path}=rideInfo();
     if(hindi()){
       if(state.phase==='platform')return sayHindi(fly?'gate':car?'stop':'platform',state.target);
       if(state.phase==='signal')return sayHindi(fly?'sky':'signal');
@@ -631,7 +646,7 @@
   $('#repeat').onclick=repeat;
   function ask(name){
     state.view=0;phase(name);
-    const mode=settings.trackMode,lane=trackOrder[state.leg],{path}=words(),car=driving();
+    const mode=settings.trackMode,lane=trackOrder[state.leg],{path}=rideInfo(),car=driving();
     const digit=$('#digit');digit.style.color='';digit.textContent='';
     if(name==='platform'||(name==='count'&&letters()))digit.textContent=state.target;
     if(name==='track'&&mode==='number')digit.textContent=state.track;
@@ -688,7 +703,7 @@
         if(hindi())sayHindi('correct',item);else say('Runway '+item+'!');
         return;
       }
-      const {path}=words(),Path=path[0].toUpperCase()+path.slice(1);
+      const {path}=rideInfo(),Path=path[0].toUpperCase()+path.slice(1);
       notice((settings.trackMode==='colour'?colour[0].toUpperCase()+colour.slice(1)+' '+path+' ':Path+' ')+item+'!',1.2);
       if(hindi())sayHindi('correct',item);
       else say(settings.trackMode==='colour'?'The '+colour+' '+path+'!':Path+' '+item+'!');
@@ -732,7 +747,7 @@
     state.view=chosenView;phase('move');power(1);state.autoBrake=false;
     if(flying()){
       if(state.lane!==null)notice('Landing at '+names[state.leg+1],1.65);
-      else if(!state.cleared){notice('Hold Thrust to fly faster',2.6);air(1.4,.21,480)}
+      else if(!state.cleared){notice(onBroom()?'Hold Boost to fly faster':'Hold Thrust to fly faster',2.6);air(1.4,.21,480)}
       return;
     }
     const clear=state.animal?.leg===state.leg&&state.animal.gone&&!state.cleared;
@@ -799,7 +814,7 @@
       if(stop==='count')state.speed=0;
       ask(stop);
     }
-    $('#altitude').textContent=Math.round(flightHeight(next,worldRoute()))+' m high';
+    $('#altitude').textContent=Math.round(flightHeight(next,worldRoute(),onBroom()))+' m high';
     instruments();rolling(cruising()?state.speed:0);
   }
   function travel(dt){

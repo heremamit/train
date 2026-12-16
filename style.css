@@ -348,7 +348,7 @@ body.playing #settings{display:none}
 }
 
 
-/* Train and flight share one subject picker and ticket book. */
+/* All rides share one subject picker and ticket book. */
 #transport{position:absolute;top:var(--edge);left:50%;transform:translateX(-50%);display:flex;gap:4px;border-radius:28px;padding:4px;z-index:1}
 #transport button{border-radius:22px;min-width:118px;height:42px;font-size:18px}
 #transport [aria-pressed=true]{background:var(--gold);color:#10283e}
@@ -356,30 +356,46 @@ body.playing #settings{display:none}
 #transport [data-ride=flight] svg{transform:rotate(35deg)}
 .flying #home{--cover:url(assets/flight.webp)}
 .flying .brand span{background:#1169bc}
+.broom #home{--cover:url(assets/broom.webp)}
+.broom .brand span{background:#7844ca}
+.broom #fleet svg{transform:none;stroke-width:1.8}
 .flying #coaches,.flying #toot,.flying #walk,.flying #bell{display:none}
 .flying #fleet{grid-template-columns:repeat(3,1fr);max-width:520px}
-.flying #fleet svg{fill:var(--paint);stroke-width:1.2;transform:rotate(35deg)}
+.flying:not(.broom) #fleet svg{fill:var(--paint);stroke-width:1.2;transform:rotate(35deg)}
 .flying #speed{line-height:1.4}
 #altitude{display:block;font-size:14px;color:var(--gold)}
 @media(max-width:860px),(max-height:600px){
- #transport button{font-size:15px;height:33px;min-width:94px}
+ #transport button{font-size:15px;height:36px;min-width:86px;gap:.3em}
  #transport{gap:0}
  .flying #fleet{grid-template-columns:repeat(3,minmax(0,1fr))}
  .flying #fleet button{font-size:13px}
  #altitude{font-size:12px}
 }
+@media(min-width:761px) and (max-width:1000px){
+ #transport button{min-width:85px;font-size:15px;gap:.3em}
+}
+@media(min-width:761px) and (max-width:820px){
+ :root{--gutter:20px}
+}
+@media(max-width:720px){
+ #transport{top:calc(var(--edge) + 49px);width:min(96%,370px)}
+ #transport button{flex:1;min-width:0;font-size:clamp(12px,3.65vw,15px);padding:0 2px}
+}
 @media(max-width:660px){
- #transport{top:calc(var(--edge) + 49px)}
  .flying #fleet button{font-size:12px;gap:3px;padding:8px 3px}
  .flying #fleet svg{width:1.2em}
 }
-@media(max-width:660px) and (orientation:landscape){
- #transport{top:var(--edge)}
+@media(max-width:720px) and (orientation:landscape){
+ #transport{top:var(--edge);width:min(49%,330px);left:42%}
  .brand b{display:none}
- #transport button{min-width:76px;font-size:13px}
+ #transport button{font-size:13px}
+}
+@media(max-width:560px) and (orientation:landscape){
+ #transport svg{display:none}
 }
 @media(max-aspect-ratio:4/5){
  .flying #home{background-position:center,72% top,center}
+ .broom #home{background:linear-gradient(0deg,#041424 42%,transparent 54%,transparent 83%,#163660 90%),var(--cover) 76% max(93px,11vh)/auto min(47vh,calc(58vh - 93px)) no-repeat,#163660}
 }
 @media(max-height:600px) and (orientation:landscape){
  .flying #selection{grid-template-columns:1fr auto auto}

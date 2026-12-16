@@ -8,11 +8,12 @@ const aircraft=[
 // destination so changing cruise length never moves touchdown off the runway.
 const flightLength=9000;
 const flightStops={takeoff:117,signal:flightLength/2,track:flightLength-515,touchdown:flightLength-140};
-function flightHeight(d,route){
+function flightHeight(d,route,broom=false){
   const smooth=RailKit.THREE.MathUtils.smoothstep;
   const approach=route==='mountain'?115:84;
   const climb=smooth(d,flightStops.takeoff,470)*(1-smooth(d,flightLength-585,flightStops.touchdown));
   const cruise=smooth(d,470,1800)*(1-smooth(d,flightLength-2000,flightLength-585));
+  if(broom)return (route==='mountain'?65:42)*climb+(27+16*Math.sin(d*.006))*cruise;
   return approach*climb+(route==='mountain'?110:75)*cruise;
 }
 
@@ -131,101 +132,110 @@ function buildPlane(kit,spec){
   batch(plane);
   plane.visible=false;
   let last=0;
-  return {plane,update(d,time,speed,on,boarding){
+  return {root:plane,update(d,time,{speed,lights,phase}){
     const dt=Math.min(.1,time-last);last=time;
-    door.position.z=boarding?.985:0;
-    light.color.set(on?0xfff9be:0x8996a2);
+    door.position.z=phase==='boarding'?.985:0;
+    light.color.set(lights?0xfff9be:0x8996a2);
     const lift=T.MathUtils.smoothstep(d,139,195)*(1-T.MathUtils.smoothstep(d,flightLength-350,flightLength-210));
     gear.visible=lift<1;gear.position.y=lift*1.63;
     if(speed>0)for(const fan of fans)fan.rotation.z+=dt*(prop?9:4)+dt*speed*.6;
   }};
 }
 
-function flightWorld(kit,names,length,route){
+function flightWorld(kit,names,length,route,ride){
   const {T,scene,camera,renderer,sky,sun,stars,water,pine,warmWindows,ground,shadow,concrete,paint,flat,draw,
     group,box,mesh,beam,oval,batch,steel,dark,rubber,cream,chalk,navy,yellow,label,lessonSign,trackSign,
     chooseRiders,placeRiders,hitPassenger,rand,snowfall,setWeather,dispose}=kit;
   const {PI,sin,cos,min,max,abs}=Math, smooth=T.MathUtils.smoothstep,V=T.Vector3;
   const mountain=route==='mountain',end=length*(names.length-1),spacing=46;
-  const fleet=aircraft.map(spec=>buildPlane(kit,spec));
+  const broom=ride==='broom';
+  const fleet=broom?broomRiders.map(spec=>buildBroom(kit,spec)):aircraft.map(spec=>buildPlane(kit,spec));
   // Fade the upper edge of the panorama into the open sky on steep climbs.
   sky.material.onBeforeCompile=shader=>{
     shader.uniforms.zenith={value:scene.background};
     shader.fragmentShader='uniform vec3 zenith;\n'+shader.fragmentShader.replace('#include <map_fragment>',
       '#include <map_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,zenith,smoothstep(.86,.999,vMapUv.y));');
   };
-  const stairs=group(scene);
-  for(let i=0;i<8;i++)box(stairs,steel,-3.61+i*.281,.14+i*.199,-5.84,.288,.111,1.12);
-  for(const dz of [-.57,.57]){
-    beam(stairs,navy,[-3.74,.063,-5.84+dz],[-1.46,1.5,-5.84+dz],.081);
-    beam(stairs,steel,[-3.74,.92,-5.84+dz],[-1.46,2.39,-5.84+dz],.052);
-    for(let j=0;j<3;j++)box(stairs,steel,-3.74+j*1.14,.49+j*.735,-5.84+dz,.052,.88,.052);
-  }
-  batch(stairs);
-  const asphalt=draw(512,512,(ctx,w,h)=>{
-    ctx.fillStyle='#464c51';ctx.fillRect(0,0,w,h);
-    for(let j=0;j<52000;j++){
-      ctx.fillStyle=j%2?'#060a1021':'#ffffff1b';ctx.fillRect(rand()*w,rand()*h,2,2);
-    }
-    ctx.fillStyle='#131d263d';ctx.fillRect(0,0,2,h);ctx.fillRect(0,0,w,2);
-  });
-  asphalt.wrapS=asphalt.wrapT=T.RepeatWrapping;asphalt.repeat.set(3,37);asphalt.anisotropy=8;
-  const pavement=paint(0xffffff,{map:asphalt}),line=paint(0xf9f9ed);
-  const lamp=flat(0xffefaf),green=flat(0x47ffb8),orange=paint(0xe8491c);
+  const lamp=flat(0xffefaf),orange=paint(0xe8491c);
   const light=new T.SpotLight(0xffefcc,0,80,.61,.6,1.45);scene.add(light,light.target);
-  const apronMap=asphalt.clone();apronMap.repeat.set(18,11);
-  const apron=paint(0xbac3c9,{map:apronMap});
-  const airports=group(scene);
-  // Parallel landing strips connect to a midfield terminal and control tower.
-  names.forEach((name,i)=>{
-    const terminal=group(airports,0,0,-i*length);
-    for(const side of [-1,0,1]){
-      const strip=group(terminal,side*spacing);
-      mesh(strip,new T.PlaneGeometry(31,464),pavement,0,-.012,8,false).rotation.x=-PI/2;
-      for(let z=-207;z<240;z+=15){
-        box(strip,line,0,0,z,.44,.018,7);
-        for(const x of [-15.5,15.5]){
-          box(strip,dark,x,.14,z,.22,.3,.25);
-          box(strip,lamp,x,.35,z,.28,.17,.28);
+  const riderLight=broom?new T.PointLight(0xffe3c4,0,6):null;
+  if(riderLight)scene.add(riderLight);
+  const boardingArea=group(scene);
+  if(broom)broomFields(kit,names,length,spacing,boardingArea);
+  else buildAirports();
+  function buildAirports(){
+    const stairs=group(boardingArea);
+    for(let i=0;i<8;i++)box(stairs,steel,-3.61+i*.281,.14+i*.199,-5.84,.288,.111,1.12);
+    for(const dz of [-.57,.57]){
+      beam(stairs,navy,[-3.74,.063,-5.84+dz],[-1.46,1.5,-5.84+dz],.081);
+      beam(stairs,steel,[-3.74,.92,-5.84+dz],[-1.46,2.39,-5.84+dz],.052);
+      for(let j=0;j<3;j++)box(stairs,steel,-3.74+j*1.14,.49+j*.735,-5.84+dz,.052,.88,.052);
+    }
+    batch(stairs);
+    const asphalt=draw(512,512,(ctx,w,h)=>{
+      ctx.fillStyle='#464c51';ctx.fillRect(0,0,w,h);
+      for(let j=0;j<52000;j++){
+        ctx.fillStyle=j%2?'#060a1021':'#ffffff1b';ctx.fillRect(rand()*w,rand()*h,2,2);
+      }
+      ctx.fillStyle='#131d263d';ctx.fillRect(0,0,2,h);ctx.fillRect(0,0,w,2);
+    });
+    asphalt.wrapS=asphalt.wrapT=T.RepeatWrapping;asphalt.repeat.set(3,37);asphalt.anisotropy=8;
+    const pavement=paint(0xffffff,{map:asphalt}),line=paint(0xf9f9ed);
+    const green=flat(0x47ffb8);
+    const apronMap=asphalt.clone();apronMap.repeat.set(18,11);
+    const apron=paint(0xbac3c9,{map:apronMap});
+    const airports=group(scene);
+    // Parallel landing strips connect to a midfield terminal and control tower.
+    names.forEach((name,i)=>{
+      const terminal=group(airports,0,0,-i*length);
+      for(const side of [-1,0,1]){
+        const strip=group(terminal,side*spacing);
+        mesh(strip,new T.PlaneGeometry(31,464),pavement,0,-.012,8,false).rotation.x=-PI/2;
+        for(let z=-207;z<240;z+=15){
+          box(strip,line,0,0,z,.44,.018,7);
+          for(const x of [-15.5,15.5]){
+            box(strip,dark,x,.14,z,.22,.3,.25);
+            box(strip,lamp,x,.35,z,.28,.17,.28);
+          }
+        }
+        for(const dir of [-1,1]){
+          box(strip,line,14.31*dir,.001,8,.25,.015,462);
+          for(let j=0;j<6;j++)box(strip,line,dir*(2.4+j*2.07),.008,223,1.21,.02,22);
+          for(let j=1;j<=6;j++)box(strip,green,dir*j*2.44,.15,238,.39,.29,.38);
+          for(let k=0;k<4;k++)box(strip,line,dir*7,.009,105+k*24,2.51,.018,13);
         }
       }
+      mesh(terminal,new T.PlaneGeometry(179,107),apron,-4,-.062,0,false).rotation.x=-PI/2;
+      for(const side of [-1,1]){
+        box(terminal,yellow,0,-.043,side*41,165,.018,.18);
+        for(let j=-3;j<=3;j++){
+          box(terminal,line,j*23,-.04,side*35,.14,.016,9.2);
+          box(terminal,line,j*23,-.04,side*30.5,6.8,.016,.14);
+        }
+      }
+      box(terminal,cream,-93,4.7,0,21,9.6,109);
+      box(terminal,warmWindows,-82.3,5.1,0,.53,8.1,108);
+      for(let j=-54;j<=54;j+=3)box(terminal,steel,-81.94,5.1,j,.21,8.4,.1);
+      box(terminal,navy,-88,9.66,0,23,.54,111);
+      for(let j=-42;j<50;j+=21){
+        box(terminal,steel,-74,3.91,j,16,3.18,4.3);
+        box(terminal,navy,-66,3.88,j,2,3.64,4.86);
+        box(terminal,concrete,-69,1.16,j,1,2.4,1);
+      }
       for(const dir of [-1,1]){
-        box(strip,line,14.31*dir,.001,8,.25,.015,462);
-        for(let j=0;j<6;j++)box(strip,line,dir*(2.4+j*2.07),.008,223,1.21,.02,22);
-        for(let j=1;j<=6;j++)box(strip,green,dir*j*2.44,.15,238,.39,.29,.38);
-        for(let k=0;k<4;k++)box(strip,line,dir*7,.009,105+k*24,2.51,.018,13);
+        const x=dir*82,z=dir*81;
+        box(terminal,cream,x,12,z,6.6,24,6.6);
+        box(terminal,navy,x,24,z,13,.8,13);
+        box(terminal,warmWindows,x,26.2,z,11.8,4.1,11.8);
+        box(terminal,cream,x,28.49,z,13,.7,13);
+        box(terminal,steel,x,32,z,.2,7,.2);box(terminal,orange,x,35.5,z,.55,.5,.55);
+        for(const dx of [-5.94,0,5.94])for(const dz of [-5.94,5.94])box(terminal,steel,x+dx,26.2,z+dz,.24,4,.2);
       }
-    }
-    mesh(terminal,new T.PlaneGeometry(179,107),apron,-4,-.062,0,false).rotation.x=-PI/2;
-    for(const side of [-1,1]){
-      box(terminal,yellow,0,-.043,side*41,165,.018,.18);
-      for(let j=-3;j<=3;j++){
-        box(terminal,line,j*23,-.04,side*35,.14,.016,9.2);
-        box(terminal,line,j*23,-.04,side*30.5,6.8,.016,.14);
-      }
-    }
-    box(terminal,cream,-93,4.7,0,21,9.6,109);
-    box(terminal,warmWindows,-82.3,5.1,0,.53,8.1,108);
-    for(let j=-54;j<=54;j+=3)box(terminal,steel,-81.94,5.1,j,.21,8.4,.1);
-    box(terminal,navy,-88,9.66,0,23,.54,111);
-    for(let j=-42;j<50;j+=21){
-      box(terminal,steel,-74,3.91,j,16,3.18,4.3);
-      box(terminal,navy,-66,3.88,j,2,3.64,4.86);
-      box(terminal,concrete,-69,1.16,j,1,2.4,1);
-    }
-    for(const dir of [-1,1]){
-      const x=dir*82,z=dir*81;
-      box(terminal,cream,x,12,z,6.6,24,6.6);
-      box(terminal,navy,x,24,z,13,.8,13);
-      box(terminal,warmWindows,x,26.2,z,11.8,4.1,11.8);
-      box(terminal,cream,x,28.49,z,13,.7,13);
-      box(terminal,steel,x,32,z,.2,7,.2);box(terminal,orange,x,35.5,z,.55,.5,.55);
-      for(const dx of [-5.94,0,5.94])for(const dz of [-5.94,5.94])box(terminal,steel,x+dx,26.2,z+dz,.24,4,.2);
-    }
-    const sign=mesh(terminal,new T.PlaneGeometry(28,5),label(name,5.6,1),-81.8,11.3,0,false);
-    sign.rotation.y=PI/2;
-    batch(terminal);
-  });
+      const sign=mesh(terminal,new T.PlaneGeometry(28,5),label(name,5.6,1),-81.8,11.3,0,false);
+      sign.rotation.y=PI/2;
+      batch(terminal);
+    });
+  }
   // Contoured valley floor and forest belts leave a clear approach to each airport.
   const terrain=(x,s)=>{
     const d=abs(s-length*Math.round(s/length));
@@ -275,6 +285,7 @@ function flightWorld(kit,names,length,route){
   water.position.set(0,-6,-length*1.5);scene.add(water);
   const contact=mesh(scene,new T.PlaneGeometry(24,24),shadow,0,.027,0,false);contact.rotation.x=-PI/2;
   const gate=group(scene),tower=group(scene);
+  if(broom){contact.scale.set(.14,.23,1);gate.scale.setScalar(.38)}
   box(gate,navy,0,3,0,4.52,4.52,.21);
   box(gate,steel,0,1,0,.24,2,.25);
   const gateBoard=mesh(gate,new T.PlaneGeometry(4.17,4.17),lessonSign(1),0,3,.15,false);
@@ -303,49 +314,52 @@ function flightWorld(kit,names,length,route){
   // Mount the flight deck to the pilot's view. The attitude display moves
   // with pitch and bank, independent of looking around with a drag.
   scene.add(camera);
-  const deck=group(camera);
-  const trim=flat(0x465765),panel=flat(0x162330),liner=flat(0x0b131d);
-  box(deck,panel,0,-.50,-.79,2.7,.4,.14,.05);
-  box(deck,liner,0,-.328,-.706,.28,.29,.025,.012);
-  box(deck,trim,0,-.301,-.8,2.62,.035,.11);
-  for(const side of [-1,1]){
-    beam(deck,liner,[side*1.18,-.43,-.89],[side*.76,.58,-.89],.1);
-    beam(deck,trim,[side*1.12,-.44,-.88],[side*.7,.58,-.88],.032);
-    box(deck,liner,side*.449,-.346,-.699,.258,.183,.023,.01);
-    for(let i=0;i<4;i++)box(deck,i===2?lamp:trim,side*(.614+i*.041),-.33,-.71,.03,.025,.03);
-  }
-  box(deck,panel,0,.575,-.83,2.86,.19,.1);
-  const horizon=draw(256,256,ctx=>{
-    ctx.fillStyle='#2887bf';ctx.fillRect(0,0,256,128);
-    ctx.fillStyle='#9e622d';ctx.fillRect(0,128,256,128);
-    ctx.fillStyle='#fafafa';ctx.fillRect(0,126,256,4);
-    for(let j=-4;j<=4;j++)if(j)ctx.fillRect(99,127+j*17,58,2);
-  });
-  horizon.wrapT=T.ClampToEdgeWrapping;
-  const roll=mesh(deck,new T.CircleGeometry(.077,48),flat(0xffffff,{map:horizon}),0,-.259,-.686,false);
-  for(const side of [-1,1])box(deck,lamp,side*.037,-.255,-.68,.046,.004,.004);
-  const readouts=[-1,1].map(side=>{
-    const map=draw(256,160,()=>{});
-    mesh(deck,new T.PlaneGeometry(.235,.147),flat(0xffffff,{map}),.446*side,-.342,-.684,false);
-    return map;
-  });
-  function flightDeck(state,jet,y){
-    deck.visible=state.phase==='move'&&state.view===0;
-    if(!deck.visible)return;
-    roll.rotation.z=-jet.rotation.z;horizon.offset.y=jet.rotation.x*.76;
-    readouts.forEach((map,i)=>{
-      const val=Math.round(i?y:state.speed*3.6);
-      if(map.userData.previous===val)return;
-      map.userData.previous=val;
-      const c=map.image.getContext('2d');
-      c.fillStyle='#06121e';c.fillRect(0,0,256,160);c.textAlign='center';
-      c.fillStyle='#90d9ff';c.font='bold 24px Arial';c.fillText(i?'ALTITUDE   M':'SPEED   KM/H',128,38);
-      c.fillStyle='#5bf4a6';c.font='bold 84px monospace';c.fillText(val,128,128);map.needsUpdate=true;
+  const flightDeck=broom?null:buildDeck();
+  function buildDeck(){
+    const deck=group(camera);
+    const trim=flat(0x465765),panel=flat(0x162330),liner=flat(0x0b131d);
+    box(deck,panel,0,-.50,-.79,2.7,.4,.14,.05);
+    box(deck,liner,0,-.328,-.706,.28,.29,.025,.012);
+    box(deck,trim,0,-.301,-.8,2.62,.035,.11);
+    for(const side of [-1,1]){
+      beam(deck,liner,[side*1.18,-.43,-.89],[side*.76,.58,-.89],.1);
+      beam(deck,trim,[side*1.12,-.44,-.88],[side*.7,.58,-.88],.032);
+      box(deck,liner,side*.449,-.346,-.699,.258,.183,.023,.01);
+      for(let i=0;i<4;i++)box(deck,i===2?lamp:trim,side*(.614+i*.041),-.33,-.71,.03,.025,.03);
+    }
+    box(deck,panel,0,.575,-.83,2.86,.19,.1);
+    const horizon=draw(256,256,ctx=>{
+      ctx.fillStyle='#2887bf';ctx.fillRect(0,0,256,128);
+      ctx.fillStyle='#9e622d';ctx.fillRect(0,128,256,128);
+      ctx.fillStyle='#fafafa';ctx.fillRect(0,126,256,4);
+      for(let j=-4;j<=4;j++)if(j)ctx.fillRect(99,127+j*17,58,2);
     });
+    horizon.wrapT=T.ClampToEdgeWrapping;
+    const roll=mesh(deck,new T.CircleGeometry(.077,48),flat(0xffffff,{map:horizon}),0,-.259,-.686,false);
+    for(const side of [-1,1])box(deck,lamp,side*.037,-.255,-.68,.046,.004,.004);
+    const readouts=[-1,1].map(side=>{
+      const map=draw(256,160,()=>{});
+      mesh(deck,new T.PlaneGeometry(.235,.147),flat(0xffffff,{map}),.446*side,-.342,-.684,false);
+      return map;
+    });
+    return function flightDeck(state,body,y){
+      deck.visible=state.phase==='move'&&state.view===0;
+      if(!deck.visible)return;
+      roll.rotation.z=-body.rotation.z;horizon.offset.y=body.rotation.x*.76;
+      readouts.forEach((map,i)=>{
+        const val=Math.round(i?y:state.speed*3.6);
+        if(map.userData.previous===val)return;
+        map.userData.previous=val;
+        const c=map.image.getContext('2d');
+        c.fillStyle='#06121e';c.fillRect(0,0,256,160);c.textAlign='center';
+        c.fillStyle='#90d9ff';c.font='bold 24px Arial';c.fillText(i?'ALTITUDE   M':'SPEED   KM/H',128,38);
+        c.fillStyle='#5bf4a6';c.font='bold 84px monospace';c.fillText(val,128,128);map.needsUpdate=true;
+      });
+    }
   }
-  const look=new V(),eye=new V();
+  const look=new V(),eye=new V(),up=new V(0,1,0);
   function render(state,time){
-    const {s,phase,leg,view,speed,n,lane,plane,lights}=state;
+    const {s,phase,leg,view,n,lane,lights}=state;
     const depot=phase==='depot',parked=phase==='platform'||phase==='depart',boarding=phase==='count'||phase==='boarding';
     const scan=phase==='signal'||phase==='green',fork=phase==='track'||phase==='switched';
     const d=depot?0:s-leg*length,startZ=-leg*length;
@@ -357,18 +371,24 @@ function flightWorld(kit,names,length,route){
       const land=(lane||0)*smooth(t,flightStops.track+17,length-254);
       return bend+spacing*(depart+land);
     };
-    const altitude=t=>flightHeight(t,route);
+    const altitude=t=>flightHeight(t,route,broom);
     const x=path(d),y=altitude(d),z=startZ-d;
-    const jet=fleet[plane].plane;
-    fleet.forEach(({plane:body},i)=>body.visible=i===plane&&!(phase==='move'&&view===0));
-    fleet[plane].update(d,time,speed,lights,phase==='boarding');
-    stairs.visible=boarding;stairs.position.set(x,0,z);
-    jet.position.set(x,y,z);jet.rotation.order='YXZ';
-    jet.rotation.y=-Math.atan((path(d+2)-path(d-2))/4);
-    jet.rotation.x=Math.atan((altitude(d+2)-altitude(d-2))/4)*.71+.086*smooth(d,99,119)*(1-smooth(d,121,185));
-    jet.rotation.z=state.reduced?0:Math.max(-.37,min(.37,(path(d)*2-path(d+12)-path(d-12))*.48));
+    const index=broom?state.broom:state.plane;
+    const body=fleet[index].root;
+    fleet.forEach(({root},i)=>root.visible=i===index&&!(phase==='move'&&view===0));
+    fleet[index].update(d,time,state);
+    boardingArea.visible=boarding;boardingArea.position.set(x,0,z);
+    body.position.set(x,y,z);body.rotation.order='YXZ';
+    body.rotation.y=-Math.atan((path(d+2)-path(d-2))/4);
+    body.rotation.x=Math.atan((altitude(d+2)-altitude(d-2))/4)*.71+.086*smooth(d,99,119)*(1-smooth(d,121,185));
+    body.rotation.z=state.reduced?0:Math.max(-.37,min(.37,(path(d)*2-path(d+12)-path(d-12))*.48));
     contact.position.set(x,.026,z);contact.visible=y<6;contact.material.opacity=.62*(1-y/6);
-    gate.visible=parked;gate.position.set(x-9,0,z-7);gate.rotation.y=PI-.42;
+    gate.visible=parked;
+    if(broom){
+      gate.position.set(x-2.09,0,z-1.94);gate.rotation.y=PI-.94;
+    }else{
+      gate.position.set(x-9,0,z-7);gate.rotation.y=PI-.42;
+    }
     const marker=flightStops.signal+35;
     tower.position.set(path(marker),altitude(marker),startZ-marker);
     tower.visible=d>marker-750&&d<marker&&!state.cleared;
@@ -376,7 +396,13 @@ function flightWorld(kit,names,length,route){
     const {compact,rows}=placeRiders(state,time,x-1.17,.018,z-5.84);
     const aspect=camera.aspect;
     camera.fov=54;
-    if(depot||parked){
+    if(broom&&depot){
+      eye.set(1.6,1.88,-1.04);look.set(0,1.79,.03);
+    }else if(broom&&parked){
+      const distance=max(1.12,1.13/aspect);
+      eye.set(x+4.3*distance,2.1+distance,z-3.1*distance);
+      look.set(x-.93,1.08,z-.72);
+    }else if(depot||parked){
       const distance=depot?max(.82,1.01/aspect):max(.94,1.21/aspect);
       eye.set(x+16*distance,5.4*distance,z-21*distance);
       look.set(x-(parked?3:0),parked?.62:2.76,z);
@@ -392,13 +418,26 @@ function flightWorld(kit,names,length,route){
     }else if(scan){
       const back=24*max(1,.7/aspect);
       eye.set(0,y+7,z+back);look.set(0,y+2,z-35);
+    }else if(broom){
+      // Keep the camera close enough to see the rider bank through a turn.
+      if(view===0){
+        eye.set(x,y+2.04,z-.43);
+        look.set(path(d+32),altitude(d+32)+.25,z-32);
+        camera.fov=70;
+      }else{
+        const scale=max(1,(view===2?.99:.65)/aspect);
+        eye.set(view===2?5.2:2.18,view===2?.62:1.65,view===2?-1.48:5.35)
+          .multiplyScalar(scale).applyAxisAngle(up,body.rotation.y).add(body.position);
+        eye.y+=1.45;
+        look.set(x,y+1.6,z);
+      }
     }else if(view===0){
       eye.set(x,y+3.25,z-8);
       look.set(path(d+55),altitude(d+55)+1,z-55);
       camera.fov=67;
     }else if(view===2){
-      eye.set(1.46,3.12,-4.54).applyQuaternion(jet.quaternion).add(jet.position);
-      look.set(14,1.1,1.58).applyQuaternion(jet.quaternion).add(jet.position);
+      eye.set(1.46,3.12,-4.54).applyQuaternion(body.quaternion).add(body.position);
+      look.set(14,1.1,1.58).applyQuaternion(body.quaternion).add(body.position);
       camera.fov=76;
     }else{
       const back=26*max(1,1.08/aspect);
@@ -409,23 +448,33 @@ function flightWorld(kit,names,length,route){
     if(depot){
       const top=document.querySelector('#depot h2').getBoundingClientRect().bottom;
       const bottom=document.getElementById('selection').getBoundingClientRect().top;
+      if(broom){
+        const room=max(1,bottom-top);
+        const distance=max(3.46*innerHeight/room,3.98/aspect);
+        eye.sub(look).setLength(distance).add(look);
+      }
       camera.setViewOffset(innerWidth,innerHeight,0,innerHeight*.5-(top+bottom)*.5,innerWidth,innerHeight);
     }else if(camera.view?.enabled)camera.clearViewOffset();
     camera.updateProjectionMatrix();camera.position.copy(eye);camera.lookAt(look);
     if(phase==='move'){
       camera.rotateY(state.pan||0);camera.rotateX(state.tilt||0);
-      if(view!==1)camera.rotateZ(jet.rotation.z);
+      if(view!==1)camera.rotateZ(body.rotation.z);
     }
-    flightDeck(state,jet,y);
+    flightDeck?.(state,body,y);
     sky.position.copy(camera.position);sky.position.y+=165;
     stars.position.copy(camera.position);snowfall(time);
     const h=stars.visible?42:sky.material.color.g<.75?14:55;
-    sun.position.set(x+40,h+y,z-40);sun.target.position.copy(jet.position);
-    light.position.set(x,y+2,z-9.9);light.target.position.set(x,0,z-40);
-    light.intensity=lights?620:0;
+    sun.position.set(x+40,h+y,z-40);sun.target.position.copy(body.position);
+    if(riderLight){
+      riderLight.position.copy(camera.position).sub(body.position).setLength(2.8).add(body.position);
+      riderLight.position.y+=1.6;
+      riderLight.intensity=sun.intensity<1?10:0;
+    }
+    light.position.set(x,y+(broom?1.24:2),z-(broom?1.56:9.9));light.target.position.set(x,0,z-40);
+    light.intensity=lights?(broom?100:620):0;
     water.visible=leg===1&&!depot;water.material.uniforms.time.value=time*.24;
     for(const {section,center} of sections)section.visible=abs(center+camera.position.z)<1650;
     renderer.render(scene,camera);
   }
-  return {route,flying:true,dispose,render,setWeather,setLesson,hitPassenger,hitTrack};
+  return {route,ride,dispose,render,setWeather,setLesson,hitPassenger,hitTrack};
 }
