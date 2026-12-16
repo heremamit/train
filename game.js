@@ -114,16 +114,17 @@
   const paused=()=>panel.open || document.hidden;
   const watching=()=>state.phase==='cinema';
   const movie=$('#phonics'),playMovie=$('#playClip');
+  let song={state:'video'};
   const notice=(text,duration=2)=>{$('#notice').textContent=text;messageTime=duration};
 
   // The motor and rail sound follow actual speed. All effects go through the same mute control.
   let ctx,master,noise,motor,whine,wind,filter,echo;
   function initSound(){
-    if(ctx){ctx.resume();return}
+    if(ctx){wake();return}
     const AudioEngine=window.AudioContext||window.webkitAudioContext;
     if(!AudioEngine)return;
     ctx=new AudioEngine();
-    ctx.onstatechange=wake;
+    ctx.onstatechange=()=>{clearTimeout(waking);waking=setTimeout(wake,500)};
     master=ctx.createGain();master.connect(ctx.destination);
     // Short, progressively softer reflections from the walls of the summit tunnel.
     echo=ctx.createGain();echo.gain.value=0;
@@ -146,14 +147,25 @@
   }
   // Sleep, a call or a change of speakers can pause the audio engine while the
   // sound button still shows on. Any tap or key, or returning to the tab, wakes it.
-  const wake=()=>{if(ctx&&ctx.state!=='running')ctx.resume()?.catch?.(()=>{})};
+  // On iPad a video with sound and the audio engine cut each other off, and every
+  // wake-up can freeze the game for a second. Songs normally play through the engine
+  // (see loadSong). If one can't, the engine rests while the video has the speaker.
+  let singing=false,waking;
+  const wake=()=>{if(ctx&&!singing&&!document.hidden&&ctx.state!=='running')ctx.resume()?.catch?.(()=>{})};
   // iPad and iPhone accept a wake-up only as a finger lifts, not as it lands.
   for(const type of ['pointerdown','pointerup','touchend','click','keydown'])addEventListener(type,wake,true);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake()});
+  // In the background, give up the speaker so this copy never fights another app for it.
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden)return wake();
+    if(watching())movie.pause();
+    ctx?.suspend()?.catch?.(()=>{});
+  });
   // On iPad and iPhone the engine, chimes and voice count as "ambient" sound:
   // silent mode mutes them and a big-screen video ending can cut them off, while
   // the video itself keeps its sound. Ask for the same treatment as the video.
-  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+  // The iPad app (ios/) opens the game as a local file. There this request makes every
+  // song that loads cut off the engine again and again, which freezes the game.
+  try{if(navigator.audioSession&&location.protocol!=='file:')navigator.audioSession.type='playback'}catch{}
   // rolling() runs every frame. Schedule a change only when a target really
   // moves, so a long ride never piles up automation and chokes the audio thread.
   const aimed=new Map();
@@ -400,7 +412,7 @@
     $('#repeat').setAttribute('aria-label',text);
   }
   function updateSound(){
-    movie.muted=!settings.sound;
+    movie.muted=!settings.sound||song.state!=='video';
     $('#mute use').setAttribute('href',settings.sound?'#sound':'#silent');
     $('#mute').setAttribute('aria-label',settings.sound?'Mute':'Turn sound on');
     if(master)master.gain.value=settings.sound ? .66 : 0;
@@ -955,18 +967,59 @@
     movie.setAttribute('aria-label',english()?'Phonics Song 2 · Letter '+letter+' · KidsTV123':
       'Hindi Varnamala Geet · '+letter+' · ChuChu TV');
     movie.lang=english()?'en':'hi';
+    loadSong(src);
     movie.src=src;
     return true;
   }
+  // The picture plays silently while its soundtrack goes through the game's own
+  // audio engine, so on iPad the two never compete for the speaker. A page opened
+  // straight from Finder can't read the file, so there the video keeps its sound.
+  function loadSong(src){
+    stopSong();
+    const next=song={state:ctx?'loading':'video'};
+    updateSound();
+    if(!ctx)return;
+    const request=new XMLHttpRequest();
+    const fail=()=>{
+      if(song!==next)return;
+      next.state='video';
+      if(watching()){singing=true;ctx.suspend()?.catch?.(()=>{})}
+      updateSound();
+    };
+    request.onload=()=>ctx.decodeAudioData(request.response).then(buffer=>{
+      if(song!==next)return;
+      next.state='engine';next.buffer=buffer;
+      if(watching()&&!movie.paused)playSong();
+    }).catch(fail);
+    request.onerror=fail;
+    try{request.open('GET',src);request.responseType='arraybuffer';request.send()}catch{fail()}
+  }
+  function playSong(){
+    stopSong();
+    if(!song.buffer||movie.currentTime>=song.buffer.duration)return;
+    const source=ctx.createBufferSource(),gain=ctx.createGain();
+    // Undo the master level so a song is as loud as its video was.
+    gain.gain.value=1/.66;
+    source.buffer=song.buffer;source.connect(gain).connect(master);
+    source.start(0,movie.currentTime);
+    song.source=source;
+  }
+  function stopSong(){
+    try{song.source?.stop()}catch{}
+    song.source=null;
+  }
+  movie.addEventListener('playing',playSong);
+  for(const type of ['pause','waiting','ended','emptied'])movie.addEventListener(type,stopSong);
   function clearMovie(){
     if(!movie.hasAttribute('src'))return;
     movie.pause();movie.removeAttribute('src');movie.load();
-    // iPad can interrupt the game's own sound as the video lets go of the speaker.
-    wake();
+    // The song has let go of the speaker, so the game's own sound can return.
+    singing=false;wake();
   }
   async function startMovie(){
     playMovie.hidden=true;
     if(movie.error||movie.ended)return finishMovie();
+    if(song.state==='video'){singing=true;ctx?.suspend()?.catch?.(()=>{})}
     try{await movie.play()}
     catch{
       // Some mobile browsers require a fresh tap for audible playback.
