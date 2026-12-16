@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0c2235">
 <title>Number Express • Alpine Railway</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=17">
 <script>
   // Chrome blocks local image files as WebGL textures when opened directly from Finder.
   if(location.protocol==='file:'){
@@ -21,17 +21,19 @@
 <script defer src="trains.js?v=13"></script>
 <script defer src="cars.js?v=2"></script>
 <script defer src="cab.js?v=11"></script>
-<script defer src="brooms.js?v=1"></script>
-<script defer src="flight.js?v=13"></script>
+<script defer src="brooms.js?v=2"></script>
+<script defer src="sleighs.js?v=1"></script>
+<script defer src="flight.js?v=15"></script>
 <script defer src="reef-fish.js?v=1"></script>
 <script defer src="sea.js?v=3"></script>
-<script defer src="world.js?v=20"></script>
+<script defer src="world.js?v=21"></script>
 <script defer src="hindi.js?v=17"></script>
-<script defer src="game.js?v=20"></script>
+<script defer src="game.js?v=22"></script>
 </head>
 <body>
 <svg aria-hidden="true" style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg">
 <defs>
+<symbol id="sleigh" viewBox="0 0 30 28"><path style="fill:var(--paint,none)" d="M3 6h5l3 7h10l2-3h4l-4 9H7Z"/><path d="M4 23h19q5 0 5-4M10 19v4m10-4v4M16 3v6m-3-3h6"/></symbol>
 <symbol id="broom" viewBox="0 0 28 28"><path d="M13 15 24 4M5 4v6M2 7h6m14 9v5m-2.5-2.5h5"/><path style="fill:var(--paint,none)" d="M2 23c6-3 3-8 10-10l3 3c-1 6-4 10-13 7Z"/><path d="m9 15 4 4m-5 2 2-3"/></symbol>
 <symbol id="aircraft" viewBox="0 0 24 24"><path d="M12 2c1.2 0 1.6 2 1.6 3.6v3.2l8 5.2v2.1l-8-2.7v5l2.6 2.1v1.3L12 21l-4.2.8v-1.3l2.6-2.1v-5l-8 2.7V14l8-5.2V5.6C10.4 4 10.8 2 12 2Z"/></symbol>
 <symbol id="chime" viewBox="0 0 24 24"><path d="M4 16h16a8 8 0 0 0-16 0Zm8-8V5m-2 0h4M2 19h20"/></symbol>
@@ -85,6 +87,7 @@
     <button data-ride="flight" aria-pressed="false"><svg><use href="#aircraft"/></svg>Flight</button>
     <button data-ride="car" aria-pressed="false"><svg><use href="#car"/></svg>Car</button>
     <button data-ride="broom" aria-pressed="false"><svg><use href="#broom"/></svg>Broom</button>
+    <button data-ride="sleigh" aria-pressed="false"><svg><use href="#sleigh"/></svg>Santa</button>
   </div>
   <section class="hero">
     <h1><span id="subjectTitle">Number</span><br><em>Express</em></h1>
@@ -156,6 +159,12 @@
     </div>
   </div>
   <div id="switches">
+    <div id="heightControl" class="glass" hidden>
+      <label for="heightLever">Altitude</label>
+      <span id="heightTarget"></span>
+      <input id="heightLever" type="range" min="35" max="320" step="5" value="35" aria-orientation="vertical" aria-keyshortcuts="PageUp PageDown" title="Drag up or down to change altitude (Page Up / Page Down)">
+      <button id="autoHeight" aria-pressed="true" title="Follow the route's automatic altitude">Auto</button>
+    </div>
     <button id="walk" class="round" aria-label="Walk inside the engine" title="Walk inside the engine (E)"><svg><use href="#walkIcon"/></svg>Walk</button>
     <button id="view" class="round" aria-label="Change view"><svg><use href="#camera"/></svg></button>
     <button id="toot" class="round" aria-label="Sound the horn"><svg><use href="#horn"/></svg></button>

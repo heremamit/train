@@ -144,37 +144,3 @@ function buildBroom(kit,spec){
     sparks.instanceMatrix.needsUpdate=true;
   }};
 }
-
-// Three grass runways end in illuminated landing circles. Passengers leave
-// through a portal at the same spot where the plane would have its stairs.
-function broomFields(kit,names,length,spacing,boardingArea){
-  const {T,scene,group,mesh,box,paint,flat,navy,oval,batch}=kit;
-  const gold=flat(0xffdb68),stone=paint(0x726780),teal=flat(0x82fff2);
-  const disc=new T.CylinderGeometry(12,12,.32,64);
-  const ring=new T.TorusGeometry(9.6,.082,8,80);
-  for(let i=0;i<names.length;i++){
-    const field=group(scene,0,0,-i*length);
-    for(const lane of [-1,0,1]){
-      const strip=group(field,lane*spacing);
-      mesh(strip,disc,stone,0,-.16,0);
-      for(const radius of [11.6,11,2.3]){
-        const trim=mesh(strip,ring,gold);
-        trim.rotation.x=Math.PI/2;trim.scale.setScalar(radius/9.6);
-      }
-      for(const side of [-1,1]){
-        for(let j=-18;j<=18;j++){
-          const x=side*12.5,z=j*12;
-          box(strip,navy,x,.29,z,.23,1.2,.23);
-          box(strip,j%3?gold:teal,x,1.12,z,.38,.52,.38);
-          box(strip,navy,x,1.41,z,.45,.12,.45);
-        }
-      }
-    }
-    batch(field);
-  }
-  const portal=group(boardingArea,-2.6,1.12,-5.84);
-  mesh(portal,new T.TorusGeometry(1.26,.074,12,48),gold);
-  mesh(portal,new T.CircleGeometry(1.24,48),flat(0x8553ea,{transparent:true,opacity:.66,side:T.DoubleSide}));
-  for(let i=0;i<12;i++)oval(portal,teal,1.26*Math.cos(i*Math.PI/6),1.26*Math.sin(i*Math.PI/6),0,.1);
-  portal.rotation.y=-Math.PI/2;
-}

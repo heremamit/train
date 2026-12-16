@@ -4,17 +4,49 @@ const aircraft=[
   {name:'Valley Hopper',type:'Twin prop',color:0xf79d12,speed:540,span:10.2,prop:true},
   {name:'Silver Swift',type:'Sky jet',color:0x1263cc,speed:960,span:9.3,rear:true}
 ];
+const flightTypes={
+  flight:{slot:'plane',fleet:aircraft,build:buildPlane},
+  broom:{slot:'broom',fleet:broomRiders,build:buildBroom},
+  sleigh:{slot:'sleigh',fleet:sleighs,build:buildSleigh}
+};
 // Distances in metres from the departure gate. Anchor the approach to the
 // destination so changing cruise length never moves touchdown off the runway.
 const flightLength=9000;
-const flightStops={takeoff:117,signal:flightLength/2,track:flightLength-515,touchdown:flightLength-140};
-function flightHeight(d,route,broom=false){
+const flightStops={takeoff:117,climb:470,signal:flightLength/2,approach:flightLength-2000,track:flightLength-515,touchdown:flightLength-140};
+function flightHeight(d,route,ride='flight',approachHeight=null){
   const smooth=RailKit.THREE.MathUtils.smoothstep;
-  const approach=route==='mountain'?115:84;
-  const climb=smooth(d,flightStops.takeoff,470)*(1-smooth(d,flightLength-585,flightStops.touchdown));
-  const cruise=smooth(d,470,1800)*(1-smooth(d,flightLength-2000,flightLength-585));
-  if(broom)return (route==='mountain'?65:42)*climb+(27+16*Math.sin(d*.006))*cruise;
-  return approach*climb+(route==='mountain'?110:75)*cruise;
+  const mountain=route==='mountain';
+  const approach=ride==='flight'?(mountain?115:84):(mountain?65:42);
+  const climb=smooth(d,flightStops.takeoff,flightStops.climb)*(1-smooth(d,flightLength-585,flightStops.touchdown));
+  const cruise=smooth(d,flightStops.climb,1800)*(1-smooth(d,flightStops.approach,flightLength-585));
+  const extra=ride==='flight'?(mountain?110:75):27+16*Math.sin(d*.006);
+  return approach*climb+(approachHeight===null?extra:approachHeight-approach)*cruise;
+}
+
+// Keep the standard takeoff. Limit a manual climb or descent by distance flown,
+// then start the automatic approach from the height the player actually reached.
+function advanceAltitude(state,route,ride,d,next,dt){
+  const {climb,approach}=flightStops;
+  const {altitude,altitudeTarget}=state;
+  const ds=next-d;
+  if(ds<=0)return;
+  const normal=flightHeight(next,route,ride);
+  let height=normal;
+  if(next>=approach){
+    if(d<approach&&(altitudeTarget!==null||Math.abs(altitude-flightHeight(d,route,ride))>.1)){
+      state.approachHeight=altitude;
+    }
+    height=flightHeight(next,route,ride,state.approachHeight);
+  }else if(next>climb){
+    const auto=altitudeTarget===null;
+    const start=altitude+(auto?normal-flightHeight(d,route,ride):0);
+    const error=(altitudeTarget??normal)-start;
+    const change=error*(1-Math.exp(-ds/68));
+    height=start+Math.max(-ds*.32,Math.min(ds*.32,change));
+  }
+  const slope=(height-altitude)/ds;
+  state.flightSlope+=(slope-state.flightSlope)*(1-Math.exp(-dt*6));
+  state.altitude=height;
 }
 
 function buildPlane(kit,spec){
@@ -142,14 +174,49 @@ function buildPlane(kit,spec){
   }};
 }
 
+// Three grass runways end in illuminated landing circles. Passengers leave
+// through a portal at the same spot where the plane would have its stairs.
+function magicFields(kit,names,length,spacing,boardingArea){
+  const {T,scene,group,mesh,box,paint,flat,navy,oval,batch}=kit;
+  const gold=flat(0xffdb68),stone=paint(0x726780),teal=flat(0x82fff2);
+  const disc=new T.CylinderGeometry(12,12,.32,64);
+  const ring=new T.TorusGeometry(9.6,.082,8,80);
+  for(let i=0;i<names.length;i++){
+    const field=group(scene,0,0,-i*length);
+    for(const lane of [-1,0,1]){
+      const strip=group(field,lane*spacing);
+      mesh(strip,disc,stone,0,-.16,0);
+      for(const radius of [11.6,11,2.3]){
+        const trim=mesh(strip,ring,gold);
+        trim.rotation.x=Math.PI/2;trim.scale.setScalar(radius/9.6);
+      }
+      for(const side of [-1,1]){
+        for(let j=-18;j<=18;j++){
+          const x=side*12.5,z=j*12;
+          box(strip,navy,x,.29,z,.23,1.2,.23);
+          box(strip,j%3?gold:teal,x,1.12,z,.38,.52,.38);
+          box(strip,navy,x,1.41,z,.45,.12,.45);
+        }
+      }
+    }
+    batch(field);
+  }
+  const portal=group(boardingArea,-2.6,1.12,-5.84);
+  mesh(portal,new T.TorusGeometry(1.26,.074,12,48),gold);
+  mesh(portal,new T.CircleGeometry(1.24,48),flat(0x8553ea,{transparent:true,opacity:.66,side:T.DoubleSide}));
+  for(let i=0;i<12;i++)oval(portal,teal,1.26*Math.cos(i*Math.PI/6),1.26*Math.sin(i*Math.PI/6),0,.1);
+  portal.rotation.y=-Math.PI/2;
+}
+
 function flightWorld(kit,names,length,route,ride){
   const {T,scene,camera,renderer,sky,sun,stars,water,pine,warmWindows,ground,shadow,concrete,paint,flat,draw,
     group,box,mesh,beam,oval,batch,steel,dark,rubber,cream,chalk,navy,yellow,label,lessonSign,trackSign,
     chooseRiders,placeRiders,hitPassenger,rand,snowfall,setWeather,dispose}=kit;
   const {PI,sin,cos,min,max,abs}=Math, smooth=T.MathUtils.smoothstep,V=T.Vector3;
   const mountain=route==='mountain',end=length*(names.length-1),spacing=46;
-  const broom=ride==='broom';
-  const fleet=broom?broomRiders.map(spec=>buildBroom(kit,spec)):aircraft.map(spec=>buildPlane(kit,spec));
+  const magic=ride!=='flight',sleigh=ride==='sleigh';
+  const {slot,fleet:specs,build}=flightTypes[ride];
+  const fleet=specs.map(spec=>build(kit,spec));
   // Fade the upper edge of the panorama into the open sky on steep climbs.
   sky.material.onBeforeCompile=shader=>{
     shader.uniforms.zenith={value:scene.background};
@@ -158,10 +225,10 @@ function flightWorld(kit,names,length,route,ride){
   };
   const lamp=flat(0xffefaf),orange=paint(0xe8491c);
   const light=new T.SpotLight(0xffefcc,0,80,.61,.6,1.45);scene.add(light,light.target);
-  const riderLight=broom?new T.PointLight(0xffe3c4,0,6):null;
+  const riderLight=magic?new T.PointLight(0xffe3c4,0,6):null;
   if(riderLight)scene.add(riderLight);
   const boardingArea=group(scene);
-  if(broom)broomFields(kit,names,length,spacing,boardingArea);
+  if(magic)magicFields(kit,names,length,spacing,boardingArea);
   else buildAirports();
   function buildAirports(){
     const stairs=group(boardingArea);
@@ -285,7 +352,7 @@ function flightWorld(kit,names,length,route,ride){
   water.position.set(0,-6,-length*1.5);scene.add(water);
   const contact=mesh(scene,new T.PlaneGeometry(24,24),shadow,0,.027,0,false);contact.rotation.x=-PI/2;
   const gate=group(scene),tower=group(scene);
-  if(broom){contact.scale.set(.14,.23,1);gate.scale.setScalar(.38)}
+  if(magic){contact.scale.set(sleigh?.23:.14,.23,1);gate.scale.setScalar(sleigh?.51:.38)}
   box(gate,navy,0,3,0,4.52,4.52,.21);
   box(gate,steel,0,1,0,.24,2,.25);
   const gateBoard=mesh(gate,new T.PlaneGeometry(4.17,4.17),lessonSign(1),0,3,.15,false);
@@ -314,7 +381,7 @@ function flightWorld(kit,names,length,route,ride){
   // Mount the flight deck to the pilot's view. The attitude display moves
   // with pitch and bank, independent of looking around with a drag.
   scene.add(camera);
-  const flightDeck=broom?null:buildDeck();
+  const flightDeck=magic?null:buildDeck();
   function buildDeck(){
     const deck=group(camera);
     const trim=flat(0x465765),panel=flat(0x162330),liner=flat(0x0b131d);
@@ -371,34 +438,46 @@ function flightWorld(kit,names,length,route,ride){
       const land=(lane||0)*smooth(t,flightStops.track+17,length-254);
       return bend+spacing*(depart+land);
     };
-    const altitude=t=>flightHeight(t,route,broom);
-    const x=path(d),y=altitude(d),z=startZ-d;
-    const index=broom?state.broom:state.plane;
+    const x=path(d),y=depot?0:state.altitude,z=startZ-d;
+    const slope=depot||scan?0:state.flightSlope;
+    const index=state[slot];
+    const team=sleigh&&specs[index].model==='classic';
     const body=fleet[index].root;
-    fleet.forEach(({root},i)=>root.visible=i===index&&!(phase==='move'&&view===0));
+    // Leave the reindeer out of the passenger counting scene.
+    const visible=sleigh?!boarding:phase!=='move'||view!==0;
+    fleet.forEach(({root},i)=>root.visible=visible&&i===index);
     fleet[index].update(d,time,state);
     boardingArea.visible=boarding;boardingArea.position.set(x,0,z);
     body.position.set(x,y,z);body.rotation.order='YXZ';
     body.rotation.y=-Math.atan((path(d+2)-path(d-2))/4);
-    body.rotation.x=Math.atan((altitude(d+2)-altitude(d-2))/4)*.71+.086*smooth(d,99,119)*(1-smooth(d,121,185));
+    body.rotation.x=Math.atan(slope)*.71+.086*smooth(d,99,119)*(1-smooth(d,121,185));
     body.rotation.z=state.reduced?0:Math.max(-.37,min(.37,(path(d)*2-path(d+12)-path(d-12))*.48));
     contact.position.set(x,.026,z);contact.visible=y<6;contact.material.opacity=.62*(1-y/6);
     gate.visible=parked;
-    if(broom){
+    if(sleigh){
+      gate.position.set(x-3.1,0,z-(team?5.76:3.72));gate.rotation.y=PI-.98;
+    }else if(magic){
       gate.position.set(x-2.09,0,z-1.94);gate.rotation.y=PI-.94;
     }else{
       gate.position.set(x-9,0,z-7);gate.rotation.y=PI-.42;
     }
     const marker=flightStops.signal+35;
-    tower.position.set(path(marker),altitude(marker),startZ-marker);
+    tower.position.set(path(marker),y+(magic?0:3.5),startZ-marker);
     tower.visible=d>marker-750&&d<marker&&!state.cleared;
     approaches.visible=fork;approaches.position.set(0,y+2,z-126);
     const {compact,rows}=placeRiders(state,time,x-1.17,.018,z-5.84);
     const aspect=camera.aspect;
     camera.fov=54;
-    if(broom&&depot){
+    if(sleigh&&depot){
+      look.set(0,1.72,team?-1.15:0);
+      eye.set(1.6,2.25,look.z-1.12);
+    }else if(sleigh&&parked){
+      const distance=max(1.12,(team?1.37:1.19)/aspect);
+      eye.set(x+6.65*distance,2.1+distance*1.45,z-1.4-4.1*distance);
+      look.set(x-1.07,1.08,z-(team?2.84:1.46));
+    }else if(magic&&depot){
       eye.set(1.6,1.88,-1.04);look.set(0,1.79,.03);
-    }else if(broom&&parked){
+    }else if(magic&&parked){
       const distance=max(1.12,1.13/aspect);
       eye.set(x+4.3*distance,2.1+distance,z-3.1*distance);
       look.set(x-.93,1.08,z-.72);
@@ -418,11 +497,23 @@ function flightWorld(kit,names,length,route,ride){
     }else if(scan){
       const back=24*max(1,.7/aspect);
       eye.set(0,y+7,z+back);look.set(0,y+2,z-35);
-    }else if(broom){
+    }else if(sleigh){
+      if(view===0){
+        eye.set(x,y+(team?3.04:2.42),z-.58);
+        look.set(path(d+32),y+32*slope,z-32);
+        camera.fov=70;
+      }else{
+        const side=view===2,scale=max(1,(side?(team?1.22:1.05):.76)/aspect);
+        eye.set(side?(team?7.1:6.1):3.8,side?1.2:2.45,side?-2.84:6.8)
+          .multiplyScalar(scale).applyAxisAngle(up,body.rotation.y).add(body.position);
+        eye.y+=1.55;
+        look.set(0,1.55,team?-1.04:0).applyAxisAngle(up,body.rotation.y).add(body.position);
+      }
+    }else if(magic){
       // Keep the camera close enough to see the rider bank through a turn.
       if(view===0){
         eye.set(x,y+2.04,z-.43);
-        look.set(path(d+32),altitude(d+32)+.25,z-32);
+        look.set(path(d+32),y+32*slope+.25,z-32);
         camera.fov=70;
       }else{
         const scale=max(1,(view===2?.99:.65)/aspect);
@@ -433,7 +524,7 @@ function flightWorld(kit,names,length,route,ride){
       }
     }else if(view===0){
       eye.set(x,y+3.25,z-8);
-      look.set(path(d+55),altitude(d+55)+1,z-55);
+      look.set(path(d+55),y+55*slope+1,z-55);
       camera.fov=67;
     }else if(view===2){
       eye.set(1.46,3.12,-4.54).applyQuaternion(body.quaternion).add(body.position);
@@ -448,9 +539,9 @@ function flightWorld(kit,names,length,route,ride){
     if(depot){
       const top=document.querySelector('#depot h2').getBoundingClientRect().bottom;
       const bottom=document.getElementById('selection').getBoundingClientRect().top;
-      if(broom){
+      if(magic){
         const room=max(1,bottom-top);
-        const distance=max(3.46*innerHeight/room,3.98/aspect);
+        const distance=sleigh?max(4.23*innerHeight/room,(team?6.75:5.25)/aspect):max(3.46*innerHeight/room,3.98/aspect);
         eye.sub(look).setLength(distance).add(look);
       }
       camera.setViewOffset(innerWidth,innerHeight,0,innerHeight*.5-(top+bottom)*.5,innerWidth,innerHeight);
@@ -470,8 +561,8 @@ function flightWorld(kit,names,length,route,ride){
       riderLight.position.y+=1.6;
       riderLight.intensity=sun.intensity<1?10:0;
     }
-    light.position.set(x,y+(broom?1.24:2),z-(broom?1.56:9.9));light.target.position.set(x,0,z-40);
-    light.intensity=lights?(broom?100:620):0;
+    light.position.set(x,y+(magic?1.24:2),z-(magic?1.56:9.9));light.target.position.set(x,0,z-40);
+    light.intensity=lights?(magic?100:620):0;
     water.visible=leg===1&&!depot;water.material.uniforms.time.value=time*.24;
     for(const {section,center} of sections)section.visible=abs(center+camera.position.z)<1650;
     renderer.render(scene,camera);

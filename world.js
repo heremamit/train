@@ -1,6 +1,6 @@
 // Coordinates are in metres. The line runs towards -Z, with a level approach at each platform.
 function alpineWorld(host, names, length, route='valley', ride='train') {
-  const flying=ride==='flight'||ride==='broom',driving=ride==='car';
+  const flying=Object.hasOwn(flightTypes,ride),driving=ride==='car';
   const mountain = route==='mountain', sea = route==='sea';
   const { THREE:T, RoundedBoxGeometry } = window.RailKit;
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(58,1,.08,1800);
@@ -316,7 +316,8 @@ function alpineWorld(host, names, length, route='valley', ride='train') {
   const fogBase=new T.Color(),backgroundBase=new T.Color();let densityBase=.0039,starsBase=false;
   function setWeather(mode,snow){
     mood=times[mode]||times[0];night=mode===2?1:0;snowing=!!snow;
-    surfaces.snow.value=snowing?.87:0;
+    // Santa's alpine meadows stay frosty even when the snowfall stops.
+    surfaces.snow.value=snowing?.87:ride==='sleigh'?.68:0;
     verge.color.set(mood.tree).multiplyScalar(.46);
     sun.color.set(mood.sun);sun.intensity=mood.si;
     water.material.uniforms.sunColor.value.set(mood.sun).multiplyScalar(mood.si*.29);

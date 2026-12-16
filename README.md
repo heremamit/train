@@ -1,10 +1,10 @@
 # Number Express
 
-[Play on GitHub Pages](https://heremamit.github.io/train/) or open [index.html](index.html) in a WebGL browser. The game includes its scenery, fonts and Three.js files. Spoken prompts use the browser’s speech synthesis. The game saves tickets, preferences and the last train, plane, car and broom rider on this device when browser storage is available.
+[Play on GitHub Pages](https://heremamit.github.io/train/) or open [index.html](index.html) in a WebGL browser. The game includes its scenery, fonts and Three.js files. Spoken prompts use the browser’s speech synthesis. The game saves tickets, preferences and the last train, plane, car, broom rider and sleigh on this device when browser storage is available.
 
 ## Choose what to learn
 
-Pick **Numbers**, **English** or **हिन्दी** on the home screen. You can practice any subject by train, plane, car or broom. Each subject has its own practice selection and ticket collection, shared across all four rides.
+Pick **Numbers**, **English** or **हिन्दी** on the home screen. You can practice any subject by train, plane, car, broom or sleigh. Each subject has its own practice selection and ticket collection, shared across all five rides.
 
 - **Numbers** covers 1–9 and ends each leg with passenger counting.
 - **English** covers A–Z. Match the letter on the platform, signal and track signs. At the station, tap the passenger carrying the requested letter or pick the matching button.
@@ -19,11 +19,24 @@ In **Settings**, choose a group of three or leave **Auto** selected to practice 
 3. Match the sky sign halfway through your flight. On approach, tap the requested runway sign or its button. The plane banks toward your runway and lands there. In **Settings**, you can also choose runways by colour or turn on free choice.
 4. Count the passengers or find the passenger with the requested letter. You can retry any missed question. Collect a ticket at each stop and finish all three flights to complete the route.
 
+## Adjust your altitude
+
+On a plane, broom or sleigh, drag the gold **Altitude** lever above the camera button to set a height from 35 to 320 metres. The number above the lever shows your target. The number below your speed shows your current height. You can set a target during takeoff and the climb or descent starts once the initial climb finishes.
+
+Tap **Auto** to follow the route again. Your setting carries through the sky sign. The last 2 km of each flight use automatic altitude for landing, and each new flight starts in Auto.
+
 ## Your first broom flight
 
 1. Choose **Broom**, pick a subject and tap **Start flight**. Choose Mira on Starlight (620 km/h), Kavi on Sunbeam (540 km/h) or Pip on Firefly (740 km/h). Pick Valley or Mountain and tap **Fly this broom**.
 2. Match the gate sign to take off. Hold **Boost** to speed up or **Slow** to glide. Your broom steers and lands automatically. Tap the camera to switch between chase, alongside and first-person views.
 3. Match the sky sign, choose a runway and help the passengers at the landing circle. Collect a ticket on each of the three 9 km flights.
+
+## Fly with Santa
+
+1. Choose **Santa**, pick a subject and tap **Start flight**. Choose the classic **North Star** with a flying reindeer (600 km/h), the winged **Snow Swan** (740 km/h) or the rocket-powered **Gift Express** (920 km/h).
+2. Pick **Valley** or **Mountain** and tap **Fly this sleigh**. Match the gate sign to take off. Hold **Boost** or **Slow** to adjust speed. Tap the camera to fly alongside Santa, see his view or follow from behind.
+3. Ring the sleigh bells with the bell button or **B**. Turn on the lanterns with **L** and toggle falling snow with **M**. The meadows stay frosty on Santa's routes.
+4. Match the sky sign, choose a runway and help the passengers at the landing circle. Earn one ticket on each of the three 9 km flights.
 
 ## Your first car drive
 
@@ -41,7 +54,7 @@ In **Settings**, choose a group of three or leave **Auto** selected to practice 
 
 **Mountain mode:** pick **Route · Mountain** in the depot (or in Settings) for a steeper ride. The track climbs about 135 m past Eagle Ledge and Glacier Gorge to Summit Peak, with a rock wall on one side, a long drop on the other, a tall viaduct over a river gorge and snowy peaks. Climbing holds trains back, so slow engines feel the grade.
 
-**Sea mode:** pick **Route · Sea** for a ride under the water past Sunny Beach, Coral Reef and Turtle Bay to Lighthouse Point. On every leg the line leaves the beach and dives 16 m into a glass tube along the seabed for 2.4 km. Switch to the side window and slow down to watch tangs and sergeant majors swim in schools. Look for parrotfish, groupers, queen angelfish and humphead wrasse near the glass, clownfish around anemones and silversides farther out. Sea turtles, manta rays and moon jellyfish drift past the reef. Sunlight ripples across the sand, beams of light reach down from the surface, and looking up shows the bright circle of sky through the waves. Planes and brooms use the Valley when you switch from the Sea route.
+**Sea mode:** pick **Route · Sea** for a ride under the water past Sunny Beach, Coral Reef and Turtle Bay to Lighthouse Point. On every leg the line leaves the beach and dives 16 m into a glass tube along the seabed for 2.4 km. Switch to the side window and slow down to watch tangs and sergeant majors swim in schools. Look for parrotfish, groupers, queen angelfish and humphead wrasse near the glass, clownfish around anemones and silversides farther out. Sea turtles, manta rays and moon jellyfish drift past the reef. Sunlight ripples across the sand, beams of light reach down from the surface, and looking up shows the bright circle of sky through the waves. Planes, brooms and sleighs use the Valley when you switch from the Sea route.
 
 While driving, the buttons on the left switch the headlights, ring the bell, change between day, sunset and night, and turn snow on or off.
 
@@ -53,11 +66,12 @@ Tap **Walk** before leaving the platform or while driving. Drag to look around a
 
 | Keyboard | Action |
 | --- | --- |
-| Left and right arrows during selection | Preview another train, plane, car or broom rider |
+| Left and right arrows during selection | Preview another train, plane, car, broom rider or sleigh |
 | 1 through 9 | Choose a number in Numbers mode |
 | 1, 2, 3 | Pick the left, middle or right answer in letter modes |
 | A through Z | Choose a displayed English letter during a question |
 | Hold up or down arrow (or W, S) while driving | Accelerate or slow down |
+| Page Up or Page Down while flying | Raise or lower the target altitude by 20 metres |
 | E | Enter or leave the engine interior |
 | W, A, S, D in walk mode | Move forward, left, backward or right |
 | Arrow keys in walk mode | Look around |
@@ -73,8 +87,9 @@ Tap **Walk** before leaving the platform or while driving. Drag to look around a
 - `world.js` builds the valley, mountain and sea railways, junctions, passengers, animals, scenery, time of day, snow and cameras. `yAt(s)` gives the track height, which is always 0 on the valley route.
 - `reef-fish.js` defines the shapes, fins and markings of nine reef fish species.
 - `sea.js` builds the coral reef, glass tube, sea life and underwater light for the Sea route.
-- `brooms.js` builds the three animated riders, their brooms, landing circles and passenger portals.
-- `flight.js` builds the aircraft, cockpit, airfields and flight paths. [Flight menu artwork](assets/flight.webp) appears on the home screen.
+- `brooms.js` builds the three animated riders and their brooms.
+- `sleighs.js` builds Santa, the reindeer and three animated sleighs.
+- `flight.js` builds the aircraft, cockpit, airfields, landing circles, passenger portals and flight paths. [Flight menu artwork](assets/flight.webp) appears on the home screen.
 - `hindi.js` lists the Hindi letters and plays their clips from `assets/hindi.mp3`.
 - `cars.js` defines vehicle speeds and acceleration, shapes the bodywork and glazing, and animates the wheels, lights and suspension.
 - `trains.js` defines the fleet and builds the additional engines. `cab.js` builds the walkable cab and its controls.

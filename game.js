@@ -7,7 +7,7 @@
   let length=trainLength;
   let names=routes.valley;
   const key='alpineRailway.v1';
-  const settings={ride:'train',broom:0,plane:0,car:0,subject:'numbers',english:{tickets:[],range:0},hindi:{tickets:[],range:0},tickets:[],sound:true,speech:true,range:0,train:0,trackMode:'number',coaches:3,time:0,snow:false,route:'valley'};
+  const settings={ride:'train',sleigh:0,broom:0,plane:0,car:0,subject:'numbers',english:{tickets:[],range:0},hindi:{tickets:[],range:0},tickets:[],sound:true,speech:true,range:0,train:0,trackMode:'number',coaches:3,time:0,snow:false,route:'valley'};
   try { Object.assign(settings,JSON.parse(localStorage.getItem(key))); } catch {}
   // Older saves stored a single free-choice switch for the junction.
   if('freeTracks' in settings){if(settings.freeTracks)settings.trackMode='free';delete settings.freeTracks}
@@ -22,22 +22,25 @@
     hindi:{title:'हिन्दी',unit:'Hindi letters',items:Object.keys(hindiLetters)}
   };
   const onBroom=()=>settings.ride==='broom';
-  const flying=()=>settings.ride==='flight'||onBroom();
+  const onSleigh=()=>settings.ride==='sleigh';
+  const magicFlight=()=>onBroom()||onSleigh();
+  const flying=()=>Object.hasOwn(flightTypes,settings.ride);
   const driving=()=>settings.ride==='car';
-  // Both kinds of flight use the valley when coming from a sea ride.
+  // All flights use the valley when coming from a sea ride.
   const worldRoute=()=>flying()&&settings.route==='sea'?'valley':settings.route;
   // The plane selection predates ride IDs and is saved under "plane".
   const rides={
     train:{fleet:trains,vehicle:'train',path:'track',brand:'Alpine Railway',icon:'train',views:['Driver’s cab','Outside','Passenger window']},
     car:{fleet:autos,vehicle:'car',path:'road',brand:'Alpine Roads',icon:'car',views:['Driver’s seat','Outside','Side window']},
-    flight:{fleet:aircraft,vehicle:'plane',path:'runway',brand:'Alpine Air',icon:'aircraft',views:['Cockpit','Outside','Wing view']},
-    broom:{fleet:broomRiders,vehicle:'broom',path:'runway',brand:'Alpine Magic',icon:'broom',views:['Rider’s eyes','Chase view','Alongside']}
+    flight:{...flightTypes.flight,vehicle:'plane',path:'runway',brand:'Alpine Air',icon:'aircraft',views:['Cockpit','Outside','Wing view']},
+    broom:{...flightTypes.broom,vehicle:'broom',path:'runway',brand:'Alpine Magic',icon:'broom',views:['Rider’s eyes','Chase view','Alongside']},
+    sleigh:{...flightTypes.sleigh,vehicle:'sleigh',path:'runway',brand:'Santa’s Flight',icon:'sleigh',views:['Santa’s view','Chase view','Alongside']}
   };
   const rideInfo=()=>rides[settings.ride];
   const fleet=()=>rideInfo().fleet;
-  const slot=()=>settings.ride==='flight'?'plane':settings.ride;
-  const rideAction=()=>onBroom()?'Fly a broom':(flying()?'Fly':'Drive')+' the '+rideInfo().vehicle;
-  const lightName=()=>onBroom()?'Broom light':flying()?'Landing lights':'Headlights';
+  const slot=()=>rideInfo().slot||settings.ride;
+  const rideAction=()=>onSleigh()?'Fly with Santa':onBroom()?'Fly a broom':(flying()?'Fly':'Drive')+' the '+rideInfo().vehicle;
+  const lightName=()=>onSleigh()?'Sleigh lanterns':onBroom()?'Broom light':flying()?'Landing lights':'Headlights';
   const letters=()=>settings.subject!=='numbers';
   const hindi=()=>settings.subject==='hindi';
   const subject=()=>subjects[settings.subject];
@@ -59,6 +62,7 @@
     length=fly?flightLength:trainLength;
     document.body.classList.toggle('flying',fly);
     document.body.classList.toggle('broom',broom);
+    document.body.classList.toggle('sleigh',onSleigh());
     document.body.classList.toggle('driving',car);
     document.querySelectorAll('[data-ride]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ride===ride));
     $('.brand b').textContent=brand;
@@ -69,11 +73,11 @@
     for(const [id,label] of Object.entries({
       ride:rideAction(),depot:$('#depot h2').textContent,
       previous:'Previous '+choice,following:'Next '+choice,
-      gasPedal:broom?'Boost':fly?'Increase thrust':'Accelerator pedal',brakePedal:fly?'Slow down':'Brake pedal',
+      gasPedal:magicFlight()?'Boost':fly?'Increase thrust':'Accelerator pedal',brakePedal:fly?'Slow down':'Brake pedal',
       lights:lightName()
     }))$('#'+id).setAttribute('aria-label',label);
     $('#lights').title=lightName()+' (L)';
-    $('#gasPedal span').textContent=broom?'Boost':fly?'Thrust':'Go';
+    $('#gasPedal span').textContent=magicFlight()?'Boost':fly?'Thrust':'Go';
     $('#brakePedal span').textContent=fly?'Slow':'Brake';
     $('#altitude').hidden=!fly;
     selectSubject(settings.subject);
@@ -143,7 +147,7 @@
     if(flying()){
       const power=Math.min(1,v*3.6/vehicle().speed);
       wind.gain.setTargetAtTime(power*.26,t,.25);filter.frequency.setTargetAtTime(400+power*1400,t,.2);
-      whine.gain.setTargetAtTime(onBroom()?0:power*.043,t,.26);
+      whine.gain.setTargetAtTime(magicFlight()?0:power*.043,t,.26);
       motor.frequency.setTargetAtTime((vehicle()?.prop?47:126)*(1+power*1.4),t,.29);
       return;
     }
@@ -225,6 +229,13 @@
     o.connect(f).connect(g).connect(master);o.start(t);o.stop(t+length+.02);
   }
   function bell(){
+    if(onSleigh()){
+      [1047,1319,1568,1319].forEach((hz,i)=>{
+        note(hz,.48,.085,i*.12);note(hz*2.41,.23,.027,i*.12);
+      });
+      if(!settings.sound)notice('Jingle jingle!',1);
+      return;
+    }
     for(const delay of [0,.28]){
       note(784,1.15,.12,delay);note(1585,.76,.034,delay);
     }
@@ -302,18 +313,23 @@
     $('#again').onclick=start;
   };
   $('#help').onclick=()=>{
+    const altitudeHelp='<p>Drag the altitude lever up or down to choose a height. Tap Auto to follow the route again. Landing is automatic.</p>';
     const activity=letters()?'At the station, tap the passenger carrying the letter on your ticket, or pick the matching letter below.':
       'At the station, count people and animals together, then choose the total.';
     if(driving()){
       dialog('How to drive','<p>Pick a car, then match the sign at the stop. Hold the green pedal to speed up and the red pedal to brake. The car slows for bends and stops automatically at traffic lights, forks and passenger stops.</p><p>Match the traffic light, then choose the requested road at the fork. Beep the horn if an animal is on the road! Try the Mountain road, or Sea to drive through the glass tunnel under the water.</p><p>'+activity+' Earn a ticket at each stop.</p>'+action('again','Start drive',true));
       return;
     }
+    if(onSleigh()){
+      dialog('Fly with Santa','<p>Choose a sleigh and match the gate sign. Hold Boost to speed up or Slow to glide. Santa steers automatically.</p>'+altitudeHelp+'<p>Ring the sleigh bells, try the camera views and turn on snow. Match the sky sign and choose a runway.</p><p>'+activity+' Earn a ticket at each stop.</p>'+action('again','Start flight',true));
+      $('#again').onclick=start;return;
+    }
     if(onBroom()){
-      dialog('How to fly a broom','<p>Choose a rider and match the gate sign to take off. Hold Boost to speed up or Slow to glide. Your broom steers and lands automatically.</p><p>Match the sky sign, then choose a runway. Tap the camera to fly alongside your rider, see through their eyes or follow from behind.</p><p>'+activity+' Earn a ticket at each stop.</p>'+action('again','Start flight',true));
+      dialog('How to fly a broom','<p>Choose a rider and match the gate sign to take off. Hold Boost to speed up or Slow to glide. Your broom steers automatically.</p>'+altitudeHelp+'<p>Match the sky sign, then choose a runway. Tap the camera to fly alongside your rider, see through their eyes or follow from behind.</p><p>'+activity+' Earn a ticket at each stop.</p>'+action('again','Start flight',true));
       $('#again').onclick=start;return;
     }
     if(flying()){
-      dialog('How to fly','<p>Pick a plane and match your gate sign. Hold Thrust to speed up or Slow to ease off. Your plane takes off and lands automatically.</p><p>Match the sky marker and choose a runway by tapping its sign or the matching button. Use the camera for cockpit, outside and wing views.</p><p>'+activity+' Your tickets count on every ride.</p>'+action('again','Start flight',true));
+      dialog('How to fly','<p>Pick a plane and match your gate sign. Hold Thrust to speed up or Slow to ease off. Your plane takes off automatically.</p>'+altitudeHelp+'<p>Match the sky marker and choose a runway by tapping its sign or the matching button. Use the camera for cockpit, outside and wing views.</p><p>'+activity+' Your tickets count on every ride.</p>'+action('again','Start flight',true));
       $('#again').onclick=start;return;
     }
     dialog('How to play','<p>Choose Numbers, English or हिन्दी on the main menu. Pick a train and its coaches, then match the platform sign.</p><p>Hold the green pedal to speed up and the red pedal to brake. The train stops at signals and stations by itself. Match the signal, then choose the requested track. Toot the horn if an animal blocks the line!</p><p>Pick Mountain for a steeper ride, or Sea to ride under the water past fish and turtles. Switch on the lights before the tunnel. Try day, sunset, night and snow with the buttons on the left.</p><p>'+activity+' Earn a ticket at each stop.</p>'+action('again',$('#start span').textContent,true));
@@ -373,10 +389,9 @@
     if(playing())return;
     if((!world||world.route!==worldRoute()||world.ride!==settings.ride)&&!buildWorld())return;
     markRoute();
-    state.train=trains[settings.train]?settings.train:0;
-    state.plane=aircraft[settings.plane]?settings.plane:0;
-    state.broom=broomRiders[settings.broom]?settings.broom:0;
-    state.car=autos[settings.car]?settings.car:0;
+    for(const [id,{fleet,slot=id}] of Object.entries(rides)){
+      state[slot]=fleet[settings[slot]]?settings[slot]:0;
+    }
     state.departureLane=0;
     buildPicker();
     state.lights=settings.time!==0;state.view=0;state.s=-89;state.leg=0;state.n=1;state.speed=0;
@@ -470,7 +485,11 @@
   $('#start').onclick=start;
   function beginLeg(){
     state.acceleration=0;state.s=state.leg*length;state.target=route[state.leg];state.cleared=false;state.diveHint=false;
-    if(flying())$('#altitude').textContent='0 m high';
+    if(flying()){
+      state.altitude=state.flightSlope=0;
+      state.altitudeTarget=state.approachHeight=null;
+      showAltitude();
+    }
     state.departureLane=state.leg?(state.lane??0):0;
     state.lane=null;state.n=letters()?3:state.target;
     state.marked.clear();state.speed=0;instruments();power(1);
@@ -488,6 +507,27 @@
     }
     world.setLesson(state);ask('platform');
   }
+  const heightControl=$('#heightControl'),lever=$('#heightLever'),autoHeight=$('#autoHeight');
+  function showAltitude(){
+    const auto=state.altitudeTarget===null;
+    const metres=Math.round(state.altitude);
+    const readout=$('#altitude'),text=metres+' m high';
+    if(readout.textContent!==text)readout.textContent=text;
+    if(auto)lever.value=metres;
+    $('#heightTarget').textContent=(state.altitudeTarget??metres)+' m';
+    autoHeight.setAttribute('aria-pressed',auto);
+    lever.setAttribute('aria-valuetext',auto?'Automatic, '+metres+' metres':lever.value+' metres');
+  }
+  function setAltitude(target){
+    if(heightControl.hidden||paused())return;
+    state.altitudeTarget=target;
+    showAltitude();
+  }
+  lever.oninput=()=>setAltitude(lever.valueAsNumber);
+  // After dragging, the up and down arrows still operate the speed pedals.
+  lever.onpointerup=()=>lever.blur();
+  autoHeight.onclick=()=>setAltitude(null);
+
   // power: 0 brake, 1 coast, 2 accelerate. The on-screen pedals work while held; the cab desk buttons latch.
   function power(p){
     state.power=p;state.idle=0;
@@ -594,12 +634,13 @@
     $('#depot').hidden=!inDepot();
     $('#ride .left').hidden=inDepot();
     $('#drive').hidden=!cruising();
+    heightControl.hidden=!flying()||!cruising()||state.s-state.leg*length>=flightStops.approach;
     $('#challenge').hidden=walking||!prompting();
     nudge('#toot',state.phase==='animal');
     $('#view').hidden=walking||!cruising();
     $('#walk').hidden=walking||!walkAllowed();
     $('#cabTools').hidden=!walking;
-    $('#frame').hidden=flying()?(onBroom()||!cruising()||state.view!==2):
+    $('#frame').hidden=flying()?(magicFlight()||!cruising()||state.view!==2):
       walking||!['move','signal','green'].includes(state.phase)||state.view===1;
     $('#frame').className=cruising()&&state.view===2?'window':'';
     $('#switches').hidden=inDepot()||['track','switched','count','boarding'].includes(state.phase);
@@ -747,7 +788,7 @@
     state.view=chosenView;phase('move');power(1);state.autoBrake=false;
     if(flying()){
       if(state.lane!==null)notice('Landing at '+names[state.leg+1],1.65);
-      else if(!state.cleared){notice(onBroom()?'Hold Boost to fly faster':'Hold Thrust to fly faster',2.6);air(1.4,.21,480)}
+      else if(!state.cleared){notice(magicFlight()?'Hold Boost to fly faster':'Hold Thrust to fly faster',2.6);air(1.4,.21,480)}
       return;
     }
     const clear=state.animal?.leg===state.leg&&state.animal.gone&&!state.cleared;
@@ -807,14 +848,22 @@
     state.speed+=clamp(target-before,-15*dt,13*dt);
     const next=Math.min(limit,d+dt*(before+state.speed)/2);
     state.s=state.leg*length+next;
-    if(d<flightStops.takeoff&&next>=flightStops.takeoff)notice('Takeoff!',1.1);
+    if(d<flightStops.takeoff&&next>=flightStops.takeoff){
+      if(onSleigh()&&settings.sound)bell();
+      notice('Takeoff!',1.1);
+    }
     if(d<flightStops.touchdown&&next>=flightStops.touchdown){air(.63,.28,290);notice('Touchdown!',1.3)}
     if(limit-next<.025){
       state.s=state.leg*length+limit;
       if(stop==='count')state.speed=0;
       ask(stop);
     }
-    $('#altitude').textContent=Math.round(flightHeight(next,worldRoute(),onBroom()))+' m high';
+    advanceAltitude(state,worldRoute(),settings.ride,d,next,dt);
+    if(d<flightStops.approach&&next>=flightStops.approach){
+      heightControl.hidden=true;
+      if(state.altitudeTarget!==null)notice('Automatic landing',1.6);
+    }
+    showAltitude();
     instruments();rolling(cruising()?state.speed:0);
   }
   function travel(dt){
@@ -916,8 +965,14 @@
   }));
   addEventListener('keyup',e=>walkingKeys.delete(e.key.toLowerCase()));
   addEventListener('keydown',e=>{
-    if(e.repeat||paused()||!playing())return;
+    if(paused()||!playing())return;
     const k=e.key.toLowerCase();
+    if(!heightControl.hidden&&(k==='pageup'||k==='pagedown')){
+      e.preventDefault();
+      lever.value=lever.valueAsNumber+(k==='pageup'?20:-20);
+      setAltitude(lever.valueAsNumber);return;
+    }
+    if(e.repeat||(e.target===lever&&k.startsWith('arrow')))return;
     if(inDepot()){
       if(k==='escape')home();
       if(k==='arrowright')stepVehicle(1);
@@ -937,7 +992,7 @@
     else if(k==='escape'||k==='p'){e.preventDefault();pause()}
     else if(/^[1-9]$/.test(k))answer(+k);
     else if(k==='h')horn();
-    else if(k==='b'&&!flying()&&!driving())bell();
+    else if(k==='b'&&(onSleigh()||settings.ride==='train'))bell();
     else if(k==='l')headlights();
     else if(k==='n')cycleTime();
     else if(k==='m')toggleSnow();
