@@ -211,7 +211,7 @@ function magicFields(kit,names,length,spacing,boardingArea){
 function flightWorld(kit,names,length,route,ride){
   const {T,scene,camera,renderer,sky,sun,stars,water,pine,warmWindows,ground,shadow,concrete,paint,flat,draw,
     group,box,mesh,beam,oval,batch,steel,dark,rubber,cream,chalk,navy,yellow,label,lessonSign,trackSign,speakerSign,tappedSpeaker,
-    chooseRiders,placeRiders,hitPassenger,rand,snowfall,setWeather,dispose}=kit;
+    chooseRiders,placeRiders,hitPassenger,rand,snowfall,setWeather,dispose,showMarquee}=kit;
   const {PI,sin,cos,min,max,abs}=Math, smooth=T.MathUtils.smoothstep,V=T.Vector3;
   const mountain=route==='mountain',end=length*(names.length-1),spacing=46;
   const magic=ride!=='flight',sleigh=ride==='sleigh';
@@ -495,6 +495,12 @@ function flightWorld(kit,names,length,route,ride){
       eye.set(x-1.17+mid-dist,compact?9.35*scale:1.86,z-5.84);
       look.set(x-1.17+mid-(compact?.67:0),compact?.54:.33,z-5.84);
       camera.fov=58;
+    }else if(phase==='cinema'){
+      // Keep the whole aircraft or rider below the screen, including on phones.
+      const back=(sleigh?18:magic?10:54)*max(1,.64/aspect);
+      const rise=min(.365,.18+.18*aspect);
+      eye.set(path(d-back),y+back*rise+(magic?1.5:1),z+back);
+      look.set(path(d),eye.y,z);
     }else if(fork){
       const back=max(40,139/aspect-126);
       eye.set(0,y+back*.2+9,z+back);look.set(0,y-31,z-126);
@@ -551,6 +557,7 @@ function flightWorld(kit,names,length,route,ride){
       camera.setViewOffset(innerWidth,innerHeight,0,innerHeight*.5-(top+bottom)*.5,innerWidth,innerHeight);
     }else if(camera.view?.enabled)camera.clearViewOffset();
     camera.updateProjectionMatrix();camera.position.copy(eye);camera.lookAt(look);
+    showMarquee(phase);
     if(phase==='move'){
       camera.rotateY(state.pan||0);camera.rotateX(state.tilt||0);
       if(view!==1)camera.rotateZ(body.rotation.z);

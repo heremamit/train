@@ -414,8 +414,45 @@ function alpineWorld(host, names, length, route='valley', ride='train') {
     });
     return {compact,rows};
   }
+  // Keep video in a native player so local files work even when WebGL cannot
+  // sample them. Project its 16:9 opening onto the same plane as the marquee.
+  let marquee;
+  function buildMarquee(){
+    const g=group(camera),gold=flat(0xffbf21),blue=flat(0x102a46),bulb=flat(0xfff6bd);
+    box(g,blue,0,0,-.38,17.48,10.48,.62,.29);
+    box(g,gold,0,0,-.18,17.26,10.26,.3,.15);
+    box(g,blue,0,0,-.1,17.06,10.06,.2,.1);
+    for(const sign of [-1,1]){
+      for(let i=-14;i<=14;i++)oval(g,bulb,i*.57,sign*4.77,.01,.105,.105,.055);
+      for(let i=-7;i<=7;i++)oval(g,bulb,sign*8.27,i*.59,.01,.105,.105,.055);
+      const x=sign*6.86;
+      if(flying){
+        box(g,blue,x,-5.42,-.35,2.34,.62,.88,.18);
+        box(g,flat(0x68faff),x,-5.74,-.34,1.74,.13,.52);
+      }else{
+        for(const edge of [-.45,.45])box(g,steel,x+edge,-14,-.4,.19,18,.34);
+        for(let i=0;i<18;i++){
+          const side=i%2?.45:-.45;
+          beam(g,steel,[x+side,-5-i,-.4],[x-side,-6-i,-.4],.12);
+        }
+        box(g,gold,x,-5.48,-.29,1.34,.45,.65);
+      }
+    }
+    batch(g);
+    g.traverse(o=>{o.castShadow=false;o.receiveShadow=false});
+    return g;
+  }
+  function showMarquee(phase){
+    if(phase!=='cinema'){if(marquee)marquee.visible=false;return}
+    marquee??=buildMarquee();
+    marquee.visible=true;
+    const {width,top,height}=document.getElementById('phonics').getBoundingClientRect();
+    const distance=4,unit=2*distance*Math.tan(camera.fov*PI/360)/innerHeight;
+    marquee.position.set(0,(innerHeight/2-top-height/2)*unit,-distance);
+    marquee.scale.setScalar(width*unit/16);
+  }
   if(flying){
-    return flightWorld({T,scene,camera,renderer,sky,sun,stars,water,pine,warmWindows,ground,shadow,concrete,
+    return flightWorld({T,scene,camera,renderer,sky,sun,stars,water,pine,warmWindows,ground,shadow,concrete,showMarquee,
       paint,flat,enamel,draw,group,box,mesh,beam,oval,batch,iron,steel,dark,rubber,glass,cream,red,chalk,navy,yellow,
       label,lessonSign,trackSign,speakerSign,tappedSpeaker,chooseRiders,placeRiders,hitPassenger,rand,snowfall,setWeather,dispose},names,length,route,ride);
   }
@@ -1259,7 +1296,7 @@ function alpineWorld(host, names, length, route='valley', ride='train') {
     const herding=phase==='animal'||phase==='shoo';
     updateSections(s,fork);
     placeAnimal(state,time);
-    catenary.visible=!fork;
+    catenary.visible=!fork&&phase!=='cinema';
     signals[leg].signal.visible=!fork;
     const lane=state.lane??0;
     const cabView=view===0&&!atStation&&!counting&&!fork&&!depot&&!herding&&!state.walking;
@@ -1307,6 +1344,9 @@ function alpineWorld(host, names, length, route='valley', ride='train') {
         from.set(9.8*z,2+z*.74,-s-7.7*z);
         look.set(0,2.27,-s+5.14);
       }
+    }else if(phase==='cinema'){
+      from.set(xAt(s+1),driving?1.75:3.1,-s-1);
+      look.set(xAt(s+24),driving?2.6:3.65,-s-24);
     }else if(herding){
       const target=leg*length+animalAt,back=s-7;
       from.set(xAt(back)+2.6,6.4,-back);
@@ -1384,6 +1424,7 @@ function alpineWorld(host, names, length, route='valley', ride='train') {
     }else if(camera.view?.enabled)camera.clearViewOffset();
     camera.updateProjectionMatrix();
     camera.position.copy(from);camera.lookAt(look);
+    showMarquee(phase);
     interior.room.visible=state.walking;
     if(state.walking){
       const angle=cars[0].rotation.y;

@@ -14,6 +14,12 @@ At a platform, stop or gate, listen for the number or letter and choose one of t
 
 In **Settings**, choose a group of three or leave **Auto** selected to practice uncollected tickets first. The last group overlaps the preceding one so every question has three choices.
 
+## Phonics on the big screen
+
+Choose **English** and tap or type the right departure letter at a platform, stop or gate. After 2 km, the ride pauses at a giant screen for that letter’s part of [Phonics Song 2 (new version) by KidsTV123](https://www.youtube.com/watch?v=ffeZXPtTGC4). The ride continues automatically when the song clip ends. Tap **Continue** to skip it, or **Play song** if your browser requires a tap to start audio. The pause and sound controls work during the clip.
+
+Each leg has one screen. The game loads just the matching clip from `assets/phonics/` and works offline. A missing clip never prevents the ride from continuing.
+
 ## Your first flight
 
 1. Choose **Flight**, pick a subject and tap **Start flight**. Choose Alpine Air (850 km/h), Valley Hopper (540 km/h) or Silver Swift (960 km/h). Pick the Valley or Mountain route and tap **Fly this plane**.
@@ -96,6 +102,7 @@ Tap **Walk** before leaving the platform or while driving. Drag to look around a
 - `cars.js` defines vehicle speeds and acceleration, shapes the bodywork and glazing, and animates the wheels, lights and suspension.
 - `trains.js` defines the fleet and builds the additional engines. `cab.js` builds the walkable cab and its controls.
 - `assets/express.png` is the original project artwork. [Scenery notes](assets/scenery.md) list the generated textures and prompts.
+- `tools/phonics.mjs` uses FFmpeg to cut the 24 fps KidsTV123 source video into 26 MP4 files with the original sound. Run `node tools/phonics.mjs "/path/to/source.mp4"` to rebuild them. The video and music are by KidsTV123.
 - `assets/listen.mp3` contains backup clues in 1.6-second slots for numbers 1–9, letters A–Z, red, blue and green, generated with macOS `say -v Samantha -r 145`.
 - Run `node tools/offline.mjs` after changing any scenery texture or either audio file to update the local-file fallback. A web server loads the original files directly.
 - The included Three.js bundle uses Three.js 0.160.0. To rebuild, install three@0.160.0 and esbuild in a development environment and run `npx esbuild tools/three-kit.mjs --bundle --minify --outfile=assets/three-kit.js`. Runtime installation is unnecessary.
