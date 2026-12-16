@@ -295,21 +295,21 @@
   // The listening questions need an audible clue even without a browser voice.
   // listen.mp3 has uniform 1.6-second slots for 1–9, A–Z, the three colours and then 10–20.
   const clips=[...subjects.numbers.items.slice(0,9),...subjects.english.items,...colours,...subjects.numbers.items.slice(9)];
-  // English instructions in english.mp3 (start and duration in seconds).
+  // English instructions in english.mp3 (start and duration in seconds), printed by tools/english.mjs.
   // Each alphabet clip in listen.mp3 already includes the word "letter".
   const englishPrompts={
-    platform:[0,1.5,'Find platform'],
-    stop:[1.5,1.1,'Find stop'],
-    gate:[2.6,1.05,'Find gate'],
-    track:[3.65,1.05,'Choose track'],
-    road:[4.7,.95,'Choose road'],
-    runway:[5.65,1.1,'Choose runway'],
-    rider:[6.75,1.65,'Find the passenger with'],
-    ticket:[8.4,1.1,'You earned ticket'],
-    signal:[9.5,2.1,'What letter is on the yellow signal?'],
-    traffic:[11.6,1.65,'Match the traffic light.'],
-    sky:[13.25,1.8,'Match the letter in the sky.'],
-    retry:[15.05,1,'Try again!']
+    platform:[0,1.2,'Find platform'],
+    stop:[1.35,.9,'Find stop'],
+    gate:[2.4,.75,'Find gate'],
+    track:[3.3,.75,'Choose track'],
+    road:[4.2,.65,'Choose road'],
+    runway:[5,.85,'Choose runway'],
+    rider:[6,1.45,'Find the passenger with'],
+    ticket:[7.6,.95,'You earned ticket'],
+    signal:[8.7,1.95,'What letter is on the yellow signal?'],
+    traffic:[10.8,1.5,'Match the traffic light.'],
+    sky:[12.45,1.65,'Match the letter in the sky.'],
+    retry:[14.25,.85,'Try again!']
   };
   let hindiVoice,clipBuffer,englishBuffer,voiceTimer,speechId=0;
   const spokenClips=new Set();
@@ -328,7 +328,7 @@
   }
   const listenAudio=()=>clipBuffer??=recording(window.railListen||'assets/listen.mp3?v=3')
     .catch(()=>clipBuffer=null);
-  const englishAudio=()=>englishBuffer??=recording(window.railEnglish||'assets/english.mp3?v=1')
+  const englishAudio=()=>englishBuffer??=recording(window.railEnglish||'assets/english.mp3?v=2')
     .catch(()=>englishBuffer=null);
   function scheduleClip(audio,when,offset,duration){
     const source=ctx.createBufferSource();
@@ -831,9 +831,13 @@
     if(state.phase==='count')say('How many passengers? Animals count too! Tap each one to count.',undefined,manual);
   }
   $('#repeat').onclick=replay;
+  let songTimer;
   function ask(name){
     state.view=0;phase(name);
-    if(question())loadMovie(answerTarget());
+    // Fetching the song while the clue is spoken may make an iPad's sound break
+    // up, so let the voice finish first. A quicker answer loads it on the tap.
+    clearTimeout(songTimer);
+    songTimer=setTimeout(()=>{if(state.phase===name&&question())loadMovie(answerTarget())},4000);
     const car=driving(),{path}=rideInfo();
     $('#digit').textContent=name==='count'&&letters()?state.target:'';
     $('#repeat').classList.toggle('listen',listening());
@@ -941,7 +945,7 @@
     notice(kind==='cow'?'Bye bye, cow!':'Bye bye, sheep!',2);
     say(kind==='cow'?'Bye bye, cow!':'Bye bye, sheep!');
   }
-  // Load only the expected letter while its question is on screen, ready to
+  // Load only the expected letter once its question has been spoken, ready to
   // play on the giant screen as soon as the letter is chosen.
   // Numbers and the few Hindi letters the songs leave out have no clip.
   let afterMovie=null;
