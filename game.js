@@ -1062,7 +1062,7 @@
     persist();
     const final=state.leg===route.length-1;
     dialog(final?(flying()?'Flight complete!':names.at(-1)+' reached!'):'Ticket earned!',grid(final?route:[state.target])+score()+
-      action('next',final?(flying()?'Fly again':driving()?'Drive again':'Ride again'):flying()?'Next gate':driving()?'Next stop':'Next platform',true)+action('exit','Main menu'),true);
+      action('next',final?(flying()?'Fly again':driving()?'Drive again':'Ride again'):flying()?'Next gate':driving()?'Next stop':'Next platform',true)+(final?action('exit','Main menu'):''),true);
     chime();
     if(hindi())sayHindi('ticket',state.target);
     else if(english()&&!final)sayEnglish('ticket',state.target);
@@ -1072,7 +1072,7 @@
       if(final){home();start();return}
       close();state.leg++;beginLeg();
     };
-    $('#exit').onclick=home;
+    if(final)$('#exit').onclick=home;
   }
   const dial=$('#dial').getContext('2d');
   let lastSpeed='';
