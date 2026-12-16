@@ -62,6 +62,8 @@ body.playing #settings{display:none}
 .readout i{display:block;height:5px;background:var(--gold)}
 #challenge,#drive,#notice{position:absolute;left:50%;transform:translateX(-50%);bottom:5vh;text-align:center}
 #repeat{font-size:clamp(18px,1.8vw,30px);padding:.45em .95em;border-radius:22px;background:#0a2035ec;white-space:nowrap}
+#repeat.listen{padding:.3em .94em .3em .38em;gap:.55em;border-radius:2em}
+#repeat.listen svg{width:1.9em;height:1.9em;padding:.24em;color:#11283b;background:var(--gold);border-radius:50%}
 #digit{font-size:1.5em;color:var(--gold)}
 #choices{justify-content:center;gap:1.2em;margin-top:16px}
 #choices button{border-radius:22%;background:#fff;color:#132639;font-weight:1000;font-size:clamp(34px,min(5.2vw,7vh),70px);width:1.8em;height:1.65em;box-shadow:0 6px #a7bacd,0 10px 25px #03111e66}
@@ -224,7 +226,7 @@ body.playing #settings{display:none}
  #arrows button{width:32px}
 }
 
-.junction #notice{top:10%}
+.junction #notice{top:2vh}
 @media(max-height:600px) and (orientation:landscape){
  .junction #notice,.matching #notice{top:2.5vh;padding:5px 12px;font-size:15px}
 }

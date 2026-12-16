@@ -122,6 +122,25 @@ function alpineWorld(host, names, length, route='valley', ride='train') {
     if(!lessonSigns.has(item))lessonSigns.set(item,label(item,1,1,'#ffcc31','#11283b'));
     return lessonSigns.get(item);
   }
+  // Departure boards and junction speakers replay the prompt without showing the answer.
+  const speakerSign=flat(0xffffff,{map:draw(192,192,c=>{
+    c.fillStyle='#ffcc31';c.fillRect(0,0,192,192);
+    c.fillStyle=c.strokeStyle='#11283b';c.lineWidth=5;c.strokeRect(7,7,178,178);
+    c.beginPath();c.moveTo(34,75);c.lineTo(62,75);c.lineTo(94,45);
+    c.lineTo(94,147);c.lineTo(62,117);c.lineTo(34,117);c.closePath();c.fill();
+    c.lineWidth=11;c.lineCap='round';
+    for(const r of [32,58]){
+      c.beginPath();c.arc(97,96,r,-.78,.78);c.stroke();
+    }
+  })});
+  function tappedSpeaker(board,x,y){
+    const pointer=new T.Vector2(2*x/innerWidth-1,1-2*y/innerHeight);
+    const ray=new T.Raycaster();ray.setFromCamera(pointer,camera);
+    if(ray.intersectObject(board,false).length)return true;
+    // Give distant signs a finger-sized target on phones.
+    const p=board.getWorldPosition(new V()).project(camera);
+    return Math.hypot((p.x-pointer.x)*innerWidth/2,(p.y-pointer.y)*innerHeight/2)<22;
+  }
   // Boards keep the same lane colours in all three subjects.
   const laneColours=['#e8463c','#2f80e6','#26a955'],trackSigns=new Map();
   function trackSign(n,lane){
@@ -398,7 +417,7 @@ function alpineWorld(host, names, length, route='valley', ride='train') {
   if(flying){
     return flightWorld({T,scene,camera,renderer,sky,sun,stars,water,pine,warmWindows,ground,shadow,concrete,
       paint,flat,enamel,draw,group,box,mesh,beam,oval,batch,iron,steel,dark,rubber,glass,cream,red,chalk,navy,yellow,
-      label,lessonSign,trackSign,chooseRiders,placeRiders,hitPassenger,rand,snowfall,setWeather,dispose},names,length,route,ride);
+      label,lessonSign,trackSign,speakerSign,tappedSpeaker,chooseRiders,placeRiders,hitPassenger,rand,snowfall,setWeather,dispose},names,length,route,ride);
   }
   seed=scenerySeed;
   // The same alignment drives the track mesh, rolling stock and all cameras.
@@ -817,7 +836,7 @@ function alpineWorld(host, names, length, route='valley', ride='train') {
       chunk.visible=distance<(ocean?.under>.5?113:480);
     }
   }
-  const stations=[],signals=[],buildings=[],junctions=[];
+  const stations=[],signals=[],buildings=[],junctions=[],speakers=[];
   function junction(i){
     const g=group(scene),start=i*length+lead;
     if(!driving)for(const lane of [-1,1]){
@@ -835,6 +854,9 @@ function alpineWorld(host, names, length, route='valley', ride='train') {
     }
     for(const y of [6.4,7.8])box(gantry,iron,0,y,0,22,.24,.37);
     for(let k=-11;k<11;k+=2)beam(gantry,steel,[k,6.4,0],[k+2,7.8,0],.11);
+    box(gantry,navy,0,11.12,.4,3.48,3.48,.48,.12);
+    box(gantry,iron,0,9.14,0,.26,1.2,.24);
+    speakers.push(mesh(gantry,new T.PlaneGeometry(3.18,3.18),speakerSign,0,11.12,.66,false));
     const signs=[-1,0,1].map(lane=>{
       const x=lane*7.6;
       box(gantry,navy,x,7.24,.4,3.48,3.48,.48,.12);
@@ -935,10 +957,10 @@ function alpineWorld(host, names, length, route='valley', ride='train') {
       }
       for(const x of [-3,-7])box(shelter,iron,x,4.6,k,.046,.94,.055);
     }
-    const number=mesh(g,new T.PlaneGeometry(1.58,1.58),numberSigns[0],-3.6,2.28,-1.18);
-    number.rotation.y=PI-.22;
+    const speaker=mesh(g,new T.PlaneGeometry(1.58,1.58),speakerSign,-3.6,2.28,-1.18);
+    speaker.rotation.y=PI-.22;
     box(g,dark,-3.6,1.16,-1,.09,1.2,.09);
-    stations.push(number);
+    stations.push(speaker);
     batch(shelter);shelter.userData.moving=true;batch(g);
     if(i===names.length-1)return;
     junction(i);
@@ -1189,15 +1211,17 @@ function alpineWorld(host, names, length, route='valley', ride='train') {
   box(wiper,dark,.14,.13,0,.53,.016,.018);
   wiper.rotation.z=-.21;
   const wheel=driving?buildDashboard(kit,camera):null;
-  function setLesson({leg,n,target,signal,options}){
+  function setLesson({leg,n,signal,options}){
     junctions[leg].forEach(({board,lamp},index)=>{
       board.material=trackSign(options[index],index);
       lamp.material.color.set(0xff3729);
     });
-    stations[leg].material=lessonSign(target);
     signals[leg].sign.material=lessonSign(signal);
     stations.forEach((o,i)=>o.visible=leg===i);
     chooseRiders(n);
+  }
+  function hitSpeaker({leg,phase},x,y){
+    return tappedSpeaker(phase==='platform'?stations[leg]:speakers[leg],x,y);
   }
   function hitTrack(leg,x,y){
     const boards=junctions[leg].map(o=>o.board);
@@ -1399,6 +1423,6 @@ function alpineWorld(host, names, length, route='valley', ride='train') {
     removeEventListener('resize',resize);
     renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();
   }
-  return {route,ride,dispose,lead,curvature,inTube:tubeAt,diveAt:sea?diveLo:null,grade:s=>yAt(s+1)-yAt(s),render,setLesson,hitPassenger,hitTrack,hitAnimal,inTunnel,advance,setWeather,tunnelAt,animalAt,
+  return {route,ride,dispose,lead,curvature,inTube:tubeAt,diveAt:sea?diveLo:null,grade:s=>yAt(s+1)-yAt(s),render,setLesson,hitPassenger,hitSpeaker,hitTrack,hitAnimal,inTunnel,advance,setWeather,tunnelAt,animalAt,
     hitControl:interior.hit};
 }

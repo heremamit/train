@@ -1,13 +1,15 @@
 # Number Express
 
-[Play on GitHub Pages](https://heremamit.github.io/train/) or open [index.html](index.html) in a WebGL browser. The game includes its scenery, fonts and Three.js files. Spoken prompts use the browser’s speech synthesis. The game saves tickets, preferences and the last train, plane, car, broom rider and sleigh on this device when browser storage is available.
+[Play on GitHub Pages](https://heremamit.github.io/train/) or open [index.html](index.html) in a WebGL browser. The game includes its scenery, fonts and Three.js files. English prompts use the browser’s speech synthesis, with recorded backup clues for listening questions. The game saves tickets, preferences and the last train, plane, car, broom rider and sleigh on this device when browser storage is available.
 
 ## Choose what to learn
 
 Pick **Numbers**, **English** or **हिन्दी** on the home screen. You can practice any subject by train, plane, car, broom or sleigh. Each subject has its own practice selection and ticket collection, shared across all five rides.
 
+At a platform, stop or gate, listen for the number or letter and choose one of three buttons. At a junction, fork or runway, listen and tap a sign or its matching button. The game speaks the clue without displaying the answer. Tap the yellow loudspeaker on the board or **Listen again** to replay it, even after a wrong answer. With automatic prompts off, tap to hear the first clue. If muted, **Unmute and listen** turns sound back on.
+
 - **Numbers** covers 1–9 and ends each leg with passenger counting.
-- **English** covers A–Z. Match the letter on the platform, signal and track signs. At the station, tap the passenger carrying the requested letter or pick the matching button.
+- **English** covers A–Z. Listen for the departure and route letters and read the signal letter. At the station, tap the passenger carrying the requested letter or pick the matching button.
 - **हिन्दी** uses the same matching game with 50 Devanagari letters and combinations, including क्ष, त्र, ज्ञ and श्र. The game includes Noto Sans Devanagari for offline use. Each Hindi letter and question is played from recorded audio, so it works without a Hindi voice installed. Tap the repeat button to hear the letter again. See [Hindi audio](assets/hindi.md) for sources and credits.
 
 In **Settings**, choose a group of three or leave **Auto** selected to practice uncollected tickets first. The last group overlaps the preceding one so every question has three choices.
@@ -15,7 +17,7 @@ In **Settings**, choose a group of three or leave **Auto** selected to practice 
 ## Your first flight
 
 1. Choose **Flight**, pick a subject and tap **Start flight**. Choose Alpine Air (850 km/h), Valley Hopper (540 km/h) or Silver Swift (960 km/h). Pick the Valley or Mountain route and tap **Fly this plane**.
-2. Match the gate sign to depart. Hold **Thrust** to speed up or **Slow** to slow down. Release both to cruise. Each flight covers 9 km, for a total of 27 km across three legs. Takeoff, turns and landing are automatic. Tap the camera to cycle through outside, wing and cockpit views.
+2. Listen for your gate to depart. Hold **Thrust** to speed up or **Slow** to slow down. Release both to cruise. Each flight covers 9 km, for a total of 27 km across three legs. Takeoff, turns and landing are automatic. Tap the camera to cycle through outside, wing and cockpit views.
 3. Match the sky sign halfway through your flight. On approach, tap the requested runway sign or its button. The plane banks toward your runway and lands there. In **Settings**, you can also choose runways by colour or turn on free choice.
 4. Count the passengers or find the passenger with the requested letter. You can retry any missed question. Collect a ticket at each stop and finish all three flights to complete the route.
 
@@ -28,28 +30,28 @@ Tap **Auto** to follow the route again. Your setting carries through the sky sig
 ## Your first broom flight
 
 1. Choose **Broom**, pick a subject and tap **Start flight**. Choose Mira on Starlight (620 km/h), Kavi on Sunbeam (540 km/h) or Pip on Firefly (740 km/h). Pick Valley or Mountain and tap **Fly this broom**.
-2. Match the gate sign to take off. Hold **Boost** to speed up or **Slow** to glide. Your broom steers and lands automatically. Tap the camera to switch between chase, alongside and first-person views.
+2. Listen for your gate to take off. Hold **Boost** to speed up or **Slow** to glide. Your broom steers and lands automatically. Tap the camera to switch between chase, alongside and first-person views.
 3. Match the sky sign, choose a runway and help the passengers at the landing circle. Collect a ticket on each of the three 9 km flights.
 
 ## Fly with Santa
 
 1. Choose **Santa**, pick a subject and tap **Start flight**. Choose the classic **North Star** with a flying reindeer (600 km/h), the winged **Snow Swan** (740 km/h) or the rocket-powered **Gift Express** (920 km/h).
-2. Pick **Valley** or **Mountain** and tap **Fly this sleigh**. Match the gate sign to take off. Hold **Boost** or **Slow** to adjust speed. Tap the camera to fly alongside Santa, see his view or follow from behind.
+2. Pick **Valley** or **Mountain** and tap **Fly this sleigh**. Listen for your gate to take off. Hold **Boost** or **Slow** to adjust speed. Tap the camera to fly alongside Santa, see his view or follow from behind.
 3. Ring the sleigh bells with the bell button or **B**. Turn on the lanterns with **L** and toggle falling snow with **M**. The meadows stay frosty on Santa's routes.
 4. Match the sky sign, choose a runway and help the passengers at the landing circle. Earn one ticket on each of the three 9 km flights.
 
 ## Your first car drive
 
 1. Choose **Car**, pick a subject and tap **Start drive**. Pick from 9 vehicles: a family car, sports car, taxi, police car, jeep, school bus, fire engine, ice-cream van and race car. Top speeds range from 110 km/h for the school bus to 350 km/h for the race car. Each vehicle has its own acceleration and engine sound. Choose the Valley, Mountain or Sea route and tap **Drive this car**.
-2. The three-lane road follows the railway route. Match the sign at the stop, hold **Go** to speed up and **Brake** to slow down. The car slows for bends and stops automatically at traffic lights, forks and passenger stops. Tap the camera to switch between the outside, side window and driver’s seat views.
+2. The three-lane road follows the railway route. Listen for your stop, hold **Go** to speed up and **Brake** to slow down. The car slows for bends and stops automatically at traffic lights, forks and passenger stops. Tap the camera to switch between the outside, side window and driver’s seat views.
 3. Match the traffic light, choose the requested road at the fork, beep the horn if an animal is on the road, and count or find passengers at each stop. On the Sea route the road dives through the glass tunnel under the water.
 
 ## Your first train ride
 
 1. Select **Start ride**, choose one of 12 trains, pick 1, 2 or 3 coaches and press **Drive this train**. The fleet has an electric express, steam engine, bullet train, diesel, metro, tram, snowplough, maglev, rescue train, cog railway, rainbow toy train and double-decker. Each has its own body and horn, whistle, bell, chime or siren.
-2. Match the platform sign to depart. Hold the green **Go** pedal on the open line to reach 450 km/h in any train. The Comet Glide maglev can go up to 600 km/h. Hold the red **Brake** pedal to slow down or release both pedals to coast. Each leg is 6 km long, for 18 km across three legs. The route mixes long straightaways with sweeping bends. Cross a 1.2 km viaduct on the second leg and an 800 m tunnel on the last. The train still slows down by itself for animals, signals, junctions and stations.
+2. Listen for your platform to depart. Hold the green **Go** pedal on the open line to reach 450 km/h in any train. The Comet Glide maglev can go up to 600 km/h. Hold the red **Brake** pedal to slow down or release both pedals to coast. Each leg is 6 km long, for 18 km across three legs. The route mixes long straightaways with sweeping bends. Cross a 1.2 km viaduct on the second leg and an 800 m tunnel on the last. The train still slows down by itself for animals, signals, junctions and stations.
 3. On one of the first two legs a cow or a flock of sheep stands on the line. Toot the horn to send them back to the meadow.
-4. Read the signal. At the junction the three tracks have red, blue and green signs. Listen for the requested track or read the prompt. Tap its sign above the rails or pick the matching button below. Your train follows that branch until the tracks rejoin.
+4. Read the signal. At the junction the three tracks have red, blue and green signs. Listen for the requested track. Tap its sign above the rails or pick the matching button below. Your train follows that branch until the tracks rejoin.
 5. In letter modes, find the matching passenger. In Numbers, count passengers and pick the total. People, dogs, cats, bunnies, penguins and a panda wait on the platform, and every one counts. Tap each passenger to mark them as you count. A wrong answer keeps the question open for another try. Finish all three legs to reach Summit. In daylight the headlights start off, so remember to switch them on when the game warns you about the summit tunnel.
 
 **Mountain mode:** pick **Route · Mountain** in the depot (or in Settings) for a steeper ride. The track climbs about 135 m past Eagle Ledge and Glacier Gorge to Summit Peak, with a rock wall on one side, a long drop on the other, a tall viaduct over a river gorge and snowy peaks. Climbing holds trains back, so slow engines feel the grade.
@@ -94,5 +96,6 @@ Tap **Walk** before leaving the platform or while driving. Drag to look around a
 - `cars.js` defines vehicle speeds and acceleration, shapes the bodywork and glazing, and animates the wheels, lights and suspension.
 - `trains.js` defines the fleet and builds the additional engines. `cab.js` builds the walkable cab and its controls.
 - `assets/express.png` is the original project artwork. [Scenery notes](assets/scenery.md) list the generated textures and prompts.
-- Run `node tools/offline.mjs` after changing any scenery texture or the Hindi audio to update the local-file fallback. A web server loads the original files directly.
+- `assets/listen.mp3` contains backup clues in 1.6-second slots for numbers 1–9, letters A–Z, red, blue and green, generated with macOS `say -v Samantha -r 145`.
+- Run `node tools/offline.mjs` after changing any scenery texture or either audio file to update the local-file fallback. A web server loads the original files directly.
 - The included Three.js bundle uses Three.js 0.160.0. To rebuild, install three@0.160.0 and esbuild in a development environment and run `npx esbuild tools/three-kit.mjs --bundle --minify --outfile=assets/three-kit.js`. Runtime installation is unnecessary.

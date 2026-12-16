@@ -210,7 +210,7 @@ function magicFields(kit,names,length,spacing,boardingArea){
 
 function flightWorld(kit,names,length,route,ride){
   const {T,scene,camera,renderer,sky,sun,stars,water,pine,warmWindows,ground,shadow,concrete,paint,flat,draw,
-    group,box,mesh,beam,oval,batch,steel,dark,rubber,cream,chalk,navy,yellow,label,lessonSign,trackSign,
+    group,box,mesh,beam,oval,batch,steel,dark,rubber,cream,chalk,navy,yellow,label,lessonSign,trackSign,speakerSign,tappedSpeaker,
     chooseRiders,placeRiders,hitPassenger,rand,snowfall,setWeather,dispose}=kit;
   const {PI,sin,cos,min,max,abs}=Math, smooth=T.MathUtils.smoothstep,V=T.Vector3;
   const mountain=route==='mountain',end=length*(names.length-1),spacing=46;
@@ -355,23 +355,27 @@ function flightWorld(kit,names,length,route,ride){
   if(magic){contact.scale.set(sleigh?.23:.14,.23,1);gate.scale.setScalar(sleigh?.51:.38)}
   box(gate,navy,0,3,0,4.52,4.52,.21);
   box(gate,steel,0,1,0,.24,2,.25);
-  const gateBoard=mesh(gate,new T.PlaneGeometry(4.17,4.17),lessonSign(1),0,3,.15,false);
+  const gateBoard=mesh(gate,new T.PlaneGeometry(4.17,4.17),speakerSign,0,3,.15,false);
   const airportLabels=names.map(name=>label(name,5,1));
   const gateName=mesh(gate,new T.PlaneGeometry(6.48,1.32),airportLabels[0],0,6,0,false);
   const beacon=mesh(tower,new T.PlaneGeometry(12,12),lessonSign(1),0,11,1,false);
   mesh(tower,new T.TorusGeometry(16,.215,8,64),lamp,0,-1,0,false);
   const approaches=group(scene);
+  const runwaySpeaker=mesh(approaches,new T.PlaneGeometry(19,19),speakerSign,0,25,0,false);
   const boards=[-1,0,1].map((side,i)=>{
     const g=group(approaches,side*spacing,0,0);
     const board=mesh(g,new T.PlaneGeometry(24,24),trackSign(i+1,i),0,0,0,false);
     for(let j=0;j<2;j++)beam(g,chalk,[0,-21,0],[(j?1:-1)*5,-16,0],1.3);
     return board;
   });
-  function setLesson({leg,n,target,signal,options}){
-    gateBoard.material=lessonSign(target);gateName.material=airportLabels[leg];
+  function setLesson({leg,n,signal,options}){
+    gateName.material=airportLabels[leg];
     beacon.material=lessonSign(signal);
     boards.forEach((board,i)=>board.material=trackSign(options[i],i));
     chooseRiders(n);
+  }
+  function hitSpeaker({phase},x,y){
+    return tappedSpeaker(phase==='platform'?gateBoard:runwaySpeaker,x,y);
   }
   function hitTrack(leg,x,y){
     const ray=new T.Raycaster();
@@ -567,5 +571,5 @@ function flightWorld(kit,names,length,route,ride){
     for(const {section,center} of sections)section.visible=abs(center+camera.position.z)<1650;
     renderer.render(scene,camera);
   }
-  return {route,ride,dispose,render,setWeather,setLesson,hitPassenger,hitTrack};
+  return {route,ride,dispose,render,setWeather,setLesson,hitPassenger,hitSpeaker,hitTrack};
 }

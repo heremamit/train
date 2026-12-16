@@ -12,7 +12,7 @@
   // Older saves stored a single free-choice switch for the junction.
   if('freeTracks' in settings){if(settings.freeTracks)settings.trackMode='free';delete settings.freeTracks}
   const trackModes=['number','colour','free'];
-  const colours=['red','blue','green'],paints=['#e8463c','#2f80e6','#26a955'];
+  const colours=['red','blue','green'];
   const times=['Sunny day','Sunset','Night time'];
   const persist=()=>{try{localStorage.setItem(key,JSON.stringify(settings))}catch{}};
   // Store whole Hindi graphemes, including the nasal signs and conjuncts.
@@ -269,27 +269,72 @@
     note(880,.1,.05);notice(settings.snow?'Let it snow!':'Snow stopped',1.3);
   }
   const chime=()=>[659,830,988].forEach((hz,i)=>note(hz,.45,.12,i*.13));
-  let hindiVoice;
+  // The listening questions need an audible clue even without a browser voice.
+  // listen.mp3 has uniform 1.6-second slots for 1–9, A–Z and the three colours.
+  const clips=[...subjects.numbers.items,...subjects.english.items,...colours];
+  let hindiVoice,clipBuffer,clipSource,voiceTimer,speechId=0;
   function quiet(){
+    speechId++;
+    clearTimeout(voiceTimer);
+    clipSource?.stop();clipSource=null;
     hindiVoice?.stop();
     window.speechSynthesis?.cancel();
   }
-  function sayHindi(prompt,letter){
-    if(!settings.sound||!settings.speech)return;
+  async function playClip(item,id){
+    if(id!==speechId)return;
+    const slot=clips.indexOf(item);
+    if(!ctx||slot<0)return notice('Speech unavailable');
+    clipBuffer??=fetch(window.railListen||'assets/listen.mp3')
+      .then(r=>r.arrayBuffer()).then(data=>ctx.decodeAudioData(data)).catch(()=>null);
+    const audio=await clipBuffer;
+    if(id!==speechId)return;
+    if(!audio){clipBuffer=null;return notice('Audio unavailable. Tap to retry')}
+    clipSource=ctx.createBufferSource();
+    clipSource.buffer=audio;clipSource.connect(master);
+    clipSource.start(0,slot*1.6,1.6);
+  }
+  function sayHindi(prompt,letter,manual=false){
+    if(!settings.sound||(!settings.speech&&!manual))return;
     quiet();hindiVoice?.play(prompt,letter);
   }
-  function say(text){
-    if(!settings.sound||!settings.speech||!window.speechSynthesis)return;
+  function say(text,clue,manual=false){
+    if(!settings.sound||(!settings.speech&&!manual))return;
     quiet();
+    const id=speechId;
+    if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){
+      if(clue!=null)playClip(clue,id);
+      return;
+    }
     const u=new SpeechSynthesisUtterance(text);
     u.lang='en-US';u.rate=.86;
-    window.speechSynthesis.speak(u);
+    if(clue!=null){
+      // Some devices accept speak() but never start a voice or report an error.
+      const fallback=()=>{
+        if(id!==speechId)return;
+        quiet();
+        playClip(clue,speechId);
+      };
+      u.onstart=()=>{if(id===speechId)clearTimeout(voiceTimer)};
+      u.onerror=fallback;
+      voiceTimer=setTimeout(fallback,2500);
+    }
+    try{window.speechSynthesis.speak(u)}catch{u.onerror?.()}
+  }
+  function listening(){
+    return state.phase==='platform'||state.phase==='track';
+  }
+  function listenLabel(){
+    const text=!settings.sound?'Unmute and listen':settings.speech?'Listen again':'Tap to listen';
+    const free=state.phase==='track'&&settings.trackMode==='free';
+    $('#instruction').textContent=free?'Choose any '+rideInfo().path:text;
+    $('#repeat').setAttribute('aria-label',text);
   }
   function updateSound(){
     $('#mute use').setAttribute('href',settings.sound?'#sound':'#silent');
     $('#mute').setAttribute('aria-label',settings.sound?'Mute':'Turn sound on');
     if(master)master.gain.value=settings.sound ? .66 : 0;
     if(!settings.sound)quiet();
+    if(listening())listenLabel();
   }
   updateSound();
   $('#mute').onclick=()=>{settings.sound=!settings.sound;persist();updateSound();if(settings.sound&&playing()){initSound();repeat()}};
@@ -313,26 +358,27 @@
     $('#again').onclick=start;
   };
   $('#help').onclick=()=>{
+    const listenHelp='<p>Listen and choose the answer. Tap the yellow speaker on the board to hear the clue again.</p>';
     const altitudeHelp='<p>Drag the altitude lever up or down to choose a height. Tap Auto to follow the route again. Landing is automatic.</p>';
     const activity=letters()?'At the station, tap the passenger carrying the letter on your ticket, or pick the matching letter below.':
       'At the station, count people and animals together, then choose the total.';
     if(driving()){
-      dialog('How to drive','<p>Pick a car, then match the sign at the stop. Hold the green pedal to speed up and the red pedal to brake. The car slows for bends and stops automatically at traffic lights, forks and passenger stops.</p><p>Match the traffic light, then choose the requested road at the fork. Beep the horn if an animal is on the road! Try the Mountain road, or Sea to drive through the glass tunnel under the water.</p><p>'+activity+' Earn a ticket at each stop.</p>'+action('again','Start drive',true));
-      return;
+      dialog('How to drive','<p>Pick a car and listen for your stop. Hold the green pedal to speed up and the red pedal to brake. The car slows for bends and stops automatically at traffic lights, forks and passenger stops.</p>'+listenHelp+'<p>Match the traffic light, then choose the requested road at the fork. Beep the horn if an animal is on the road! Try the Mountain road, or Sea to drive through the glass tunnel under the water.</p><p>'+activity+' Earn a ticket at each stop.</p>'+action('again','Start drive',true));
+      $('#again').onclick=start;return;
     }
     if(onSleigh()){
-      dialog('Fly with Santa','<p>Choose a sleigh and match the gate sign. Hold Boost to speed up or Slow to glide. Santa steers automatically.</p>'+altitudeHelp+'<p>Ring the sleigh bells, try the camera views and turn on snow. Match the sky sign and choose a runway.</p><p>'+activity+' Earn a ticket at each stop.</p>'+action('again','Start flight',true));
+      dialog('Fly with Santa','<p>Choose a sleigh and listen for your gate. Hold Boost to speed up or Slow to glide. Santa steers automatically.</p>'+listenHelp+altitudeHelp+'<p>Ring the sleigh bells, try the camera views and turn on snow. Match the sky sign and choose a runway.</p><p>'+activity+' Earn a ticket at each stop.</p>'+action('again','Start flight',true));
       $('#again').onclick=start;return;
     }
     if(onBroom()){
-      dialog('How to fly a broom','<p>Choose a rider and match the gate sign to take off. Hold Boost to speed up or Slow to glide. Your broom steers automatically.</p>'+altitudeHelp+'<p>Match the sky sign, then choose a runway. Tap the camera to fly alongside your rider, see through their eyes or follow from behind.</p><p>'+activity+' Earn a ticket at each stop.</p>'+action('again','Start flight',true));
+      dialog('How to fly a broom','<p>Choose a rider and listen for your gate. Hold Boost to speed up or Slow to glide. Your broom steers automatically.</p>'+listenHelp+altitudeHelp+'<p>Match the sky sign, then choose a runway. Tap the camera to fly alongside your rider, see through their eyes or follow from behind.</p><p>'+activity+' Earn a ticket at each stop.</p>'+action('again','Start flight',true));
       $('#again').onclick=start;return;
     }
     if(flying()){
-      dialog('How to fly','<p>Pick a plane and match your gate sign. Hold Thrust to speed up or Slow to ease off. Your plane takes off automatically.</p>'+altitudeHelp+'<p>Match the sky marker and choose a runway by tapping its sign or the matching button. Use the camera for cockpit, outside and wing views.</p><p>'+activity+' Your tickets count on every ride.</p>'+action('again','Start flight',true));
+      dialog('How to fly','<p>Pick a plane and listen for your gate. Hold Thrust to speed up or Slow to ease off. Your plane takes off automatically.</p>'+listenHelp+altitudeHelp+'<p>Match the sky marker and choose a runway by tapping its sign or the matching button. Use the camera for cockpit, outside and wing views.</p><p>'+activity+' Your tickets count on every ride.</p>'+action('again','Start flight',true));
       $('#again').onclick=start;return;
     }
-    dialog('How to play','<p>Choose Numbers, English or हिन्दी on the main menu. Pick a train and its coaches, then match the platform sign.</p><p>Hold the green pedal to speed up and the red pedal to brake. The train stops at signals and stations by itself. Match the signal, then choose the requested track. Toot the horn if an animal blocks the line!</p><p>Pick Mountain for a steeper ride, or Sea to ride under the water past fish and turtles. Switch on the lights before the tunnel. Try day, sunset, night and snow with the buttons on the left.</p><p>'+activity+' Earn a ticket at each stop.</p>'+action('again',$('#start span').textContent,true));
+    dialog('How to play','<p>Choose Numbers, English or हिन्दी on the main menu. Pick a train and its coaches, then listen for your platform.</p>'+listenHelp+'<p>Hold the green pedal to speed up and the red pedal to brake. The train stops at signals and stations by itself. Match the signal, then choose the requested track. Toot the horn if an animal blocks the line!</p><p>Pick Mountain for a steeper ride, or Sea to ride under the water past fish and turtles. Switch on the lights before the tunnel. Try day, sunset, night and snow with the buttons on the left.</p><p>'+activity+' Earn a ticket at each stop.</p>'+action('again',$('#start span').textContent,true));
     $('#again').onclick=start;
   };
   $('#settings').onclick=()=>{
@@ -593,6 +639,9 @@
   addEventListener('blur',()=>walkingKeys.clear());
   viewport.onpointerdown=e=>{
     if(paused())return;
+    if(!state.walking&&listening()&&world.hitSpeaker(state,e.clientX,e.clientY)){
+      replay();return;
+    }
     if(state.phase==='track'){
       const index=world.hitTrack(state.leg,e.clientX,e.clientY);
       if(index>=0)answer(state.options[index]);
@@ -663,42 +712,57 @@
     notice(rideInfo().views[state.view],1.25);
   }
   $('#view').onclick=switchView;
-  function repeat(){
+  function replay(){
+    if(paused()||state.walking||!prompting())return;
+    if(listening()){
+      initSound();
+      if(!settings.sound){settings.sound=true;persist();updateSound()}
+      if(!state.reduced)$('#repeat').animate([{transform:'scale(.96)'},{transform:'scale(1)'}],{duration:180});
+    }
+    repeat(true);
+  }
+  function repeat(manual=false){
     if(state.walking)return;
     const fly=flying(),car=driving(),mode=settings.trackMode,{path}=rideInfo();
     if(hindi()){
-      if(state.phase==='platform')return sayHindi(fly?'gate':car?'stop':'platform',state.target);
-      if(state.phase==='signal')return sayHindi(fly?'sky':'signal');
-      if(state.phase==='track'&&mode==='number')return sayHindi(fly?'runway':car?'road':'track',state.track);
-      if(state.phase==='count')return sayHindi('rider',state.target);
+      if(state.phase==='platform')return sayHindi(fly?'gate':car?'stop':'platform',state.target,manual);
+      if(state.phase==='signal')return sayHindi(fly?'sky':'signal',undefined,manual);
+      if(state.phase==='track'&&mode==='number')return sayHindi(fly?'runway':car?'road':'track',state.track,manual);
+      if(state.phase==='count')return sayHindi('rider',state.target,manual);
+    }
+    const unit=letters()?'letter':'number';
+    if(state.phase==='platform'){
+      const stop=fly?'gate':car?'stop':'platform';
+      return say('Find '+stop+' '+unit+' '+state.target+'!',state.target,manual);
     }
     if(state.phase==='track'){
-      return say({free:'Choose any '+path+'!',
-        number:'Choose '+path+' '+(!fly&&letters()?'letter ':'')+state.track+'!',
-        colour:'Choose the '+colours[trackOrder[state.leg]]+' '+path+'!'}[mode]);
+      if(mode==='free')return say('Choose any '+path+'!',undefined,manual);
+      if(mode==='colour'){
+        const colour=colours[trackOrder[state.leg]];
+        return say('Choose the '+colour+' '+path+'!',colour,manual);
+      }
+      return say('Choose '+path+' '+unit+' '+state.track+'!',state.track,manual);
     }
     const where=car?'road':'track',toot=car?'Beep':'Toot';
-    if(state.phase==='animal')say(state.animal.kind==='cow'?'Moo! A cow is on the '+where+'. '+toot+' the horn!':'Baa! Sheep are on the '+where+'. '+toot+' the horn!');
-    if(state.phase==='platform')say(fly?'Find gate '+state.target+' for takeoff.':car?'Find stop '+state.target+' to start your car.':'Find platform '+state.target+' to start your train.');
-    if(state.phase==='signal')say(fly?'Match the '+(letters()?'letter':'number')+' in the sky.':'What '+(letters()?'letter':'number')+' is on the '+(car?'traffic light':'yellow signal')+'?');
+    if(state.phase==='animal')say(state.animal.kind==='cow'?'Moo! A cow is on the '+where+'. '+toot+' the horn!':'Baa! Sheep are on the '+where+'. '+toot+' the horn!',undefined,manual);
+    if(state.phase==='signal')say(fly?'Match the '+unit+' in the sky.':'What '+unit+' is on the '+(car?'traffic light':'yellow signal')+'?',undefined,manual);
     if(state.phase==='count')say(!letters()?'How many passengers? Animals count too! Tap each one to count.':
-      'Find the passenger with the letter '+state.target+'.');
+      'Find the passenger with the letter '+state.target+'.',undefined,manual);
   }
-  $('#repeat').onclick=repeat;
+  $('#repeat').onclick=replay;
   function ask(name){
     state.view=0;phase(name);
-    const mode=settings.trackMode,lane=trackOrder[state.leg],{path}=rideInfo(),car=driving();
-    const digit=$('#digit');digit.style.color='';digit.textContent='';
-    if(name==='platform'||(name==='count'&&letters()))digit.textContent=state.target;
-    if(name==='track'&&mode==='number')digit.textContent=state.track;
-    if(name==='track'&&mode==='colour'){
-      digit.textContent=colours[lane][0].toUpperCase()+colours[lane].slice(1)+' '+path;
-      digit.style.color=paints[lane];
+    const car=driving(),{path}=rideInfo();
+    $('#digit').textContent=name==='count'&&letters()?state.target:'';
+    $('#repeat').classList.toggle('listen',listening());
+    if(listening())listenLabel();
+    else{
+      $('#repeat').setAttribute('aria-label','Repeat the question');
+      $('#instruction').textContent={
+        signal:flying()?'Match the sky sign':car?'Match the traffic light':'Match the signal',
+        count:letters()?'Find the rider with':'Tap passengers to count',
+        animal:(state.animal?.kind==='cow'?'Cow':'Sheep')+' on the '+(car?'road! Beep':'track! Toot')+' the horn'}[name];
     }
-    $('#instruction').textContent={platform:flying()?'Find gate':car?'Find the stop':'Find platform',signal:flying()?'Match the sky sign':car?'Match the traffic light':'Match the signal',
-      track:{free:'Choose any '+path,number:'Choose '+path,colour:'Choose the'}[mode],
-      count:letters()?'Find the rider with':'Tap passengers to count',
-      animal:(state.animal?.kind==='cow'?'Cow':'Sheep')+' on the '+(car?'road! Beep':'track! Toot')+' the horn'}[name];
     const choices=$('#choices');choices.replaceChildren();
     if(name==='animal'){
       const button=document.createElement('button');button.id='shoo';
@@ -732,6 +796,7 @@
       if(hindi())sayHindi('retry');else say('Try again!');
       return;
     }
+    if(listening())quiet();
     chime();
     if(state.phase==='track'){
       state.lane=state.options.indexOf(item)-1;
