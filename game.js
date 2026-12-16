@@ -122,6 +122,7 @@
     const AudioEngine=window.AudioContext||window.webkitAudioContext;
     if(!AudioEngine)return;
     ctx=new AudioEngine();
+    ctx.onstatechange=wake;
     master=ctx.createGain();master.connect(ctx.destination);
     // Short, progressively softer reflections from the walls of the summit tunnel.
     echo=ctx.createGain();echo.gain.value=0;
@@ -145,8 +146,13 @@
   // Sleep, a call or a change of speakers can pause the audio engine while the
   // sound button still shows on. Any tap or key, or returning to the tab, wakes it.
   const wake=()=>{if(ctx&&ctx.state!=='running')ctx.resume()?.catch?.(()=>{})};
-  addEventListener('pointerdown',wake,true);addEventListener('keydown',wake,true);
+  // iPad and iPhone accept a wake-up only as a finger lifts, not as it lands.
+  for(const type of ['pointerdown','pointerup','touchend','click','keydown'])addEventListener(type,wake,true);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake()});
+  // On iPad and iPhone the engine, chimes and voice count as "ambient" sound:
+  // silent mode mutes them and a big-screen video ending can cut them off, while
+  // the video itself keeps its sound. Ask for the same treatment as the video.
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
   // rolling() runs every frame. Schedule a change only when a target really
   // moves, so a long ride never piles up automation and chokes the audio thread.
   const aimed=new Map();
@@ -902,6 +908,8 @@
   function clearMovie(){
     if(!movie.hasAttribute('src'))return;
     movie.pause();movie.removeAttribute('src');movie.load();
+    // iPad can interrupt the game's own sound as the video lets go of the speaker.
+    wake();
   }
   async function startMovie(){
     playMovie.hidden=true;
