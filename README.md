@@ -103,6 +103,7 @@ Tap **Walk** before leaving the platform or while driving. Drag to look around a
 - `flight.js` builds the aircraft, cockpit, airfields, landing circles, passenger portals and flight paths. [Flight menu artwork](assets/flight.webp) appears on the home screen.
 - `hindi.js` lists the Hindi letters and plays their clips from `assets/hindi.mp3`.
 - `cars.js` defines vehicle speeds and acceleration, shapes the bodywork and glazing, and animates the wheels, lights and suspension.
+- `christmas.js` decorates every engine and coach. Santa waves from the roof of the chosen engine. The ornaments glow at night and in tunnels.
 - `trains.js` defines the fleet and builds the additional engines. `cab.js` builds the walkable cab and its controls.
 - `assets/express.png` is the original project artwork. [Scenery notes](assets/scenery.md) list the generated textures and prompts.
 - `tools/phonics.mjs` uses FFmpeg to cut the 24 fps KidsTV123 source video into 26 MP4 files with the original sound. Run `node tools/phonics.mjs "/path/to/source.mp4"` to rebuild them. The video and music are by KidsTV123.

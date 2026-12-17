@@ -1066,6 +1066,7 @@ function alpineWorld(host, names, length, route='valley', ride='train') {
   const glow=new T.SpriteMaterial({map:halo,transparent:true,depthWrite:false,blending:T.AdditiveBlending});
   const coachPaints=Array.from({length:3},()=>enamel(red.clone())),coachTrim=cream.clone();
   const kit={T,enamel,group,box,mesh,beam,oval,paint,flat,label,shell,glow,batch,iron,steel,dark,rubber,glass,cream,red,chalk,draw};
+  const christmas=driving?null:buildChristmas(kit);
   let original;
   for(let k=0;k<4;k++){
     const chassis=group(scene); cars.push(chassis);
@@ -1156,8 +1157,9 @@ function alpineWorld(host, names, length, route='valley', ride='train') {
       }
     }
     batch(g);
+    if(k)christmas?.coach(g,k);
   }
-  const animateEngine=buildEngines(kit,cars[0],original,coachPaints,coachTrim);
+  const animateEngine=buildEngines(kit,cars[0],original,coachPaints,coachTrim,christmas);
   const auto=group(scene),animateCar=driving?buildCars({...kit,shadow},auto):null;
   // Rest the car with its nose at s, rigid between its front and rear axle lines.
   function placeAuto(s,lane,length){
@@ -1455,6 +1457,7 @@ function alpineWorld(host, names, length, route='valley', ride='train') {
     headlights.target.position.set(xAt(s+12,lane),.35+yAt(s+12),-s-12);
     const darkness=smooth(s,entrance-30,entrance)*(1-smooth(s,exit-4,exit+6));
     surfaces.exposure.value=1-darkness*.96;
+    christmas?.twinkle(time,max(mood.glow,darkness));
     sky_light.intensity=mood.hemi*(1-darkness*.84);
     headlights.intensity=state.lights?38+170*night+342*darkness:0;
     sun.position.set(center+42,mood.elev+yAt(s),-s-36);sun.target.position.set(center,yAt(s),-s);

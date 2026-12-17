@@ -30,7 +30,7 @@ function trainRates(top,openLine){
     : {pull:Math.min(7,pull),brake:8};
 }
 
-function buildEngines(kit,engine,original,coaches,trim){
+function buildEngines(kit,engine,original,coaches,trim,christmas){
   const {T,group,box,mesh,beam,oval,paint,flat,label,shell,glow,batch,iron,steel,dark,rubber,glass,cream,red,chalk}=kit;
   const PI=Math.PI;
   const brass=kit.enamel(paint(0xf4b548,{metalness:.54,roughness:.25}),.29),wood=paint(0x67301b);
@@ -273,7 +273,7 @@ function buildEngines(kit,engine,original,coaches,trim){
         lamp(g,side*.95,1.75,-6.7,.15);
         box(g,brass,side*1.53,1.75,0,.04,.1,12.8);
       }
-      plate(g,'COG 09',0,2.35,-6.7,1.1,.32);
+      plate(g,'COG 09',0,2.43,-6.7,1.1,.3);
       const cogs=[];
       for(const z of [-6.7]){
         const cog=group(g,0,1.72,z-.06);cog.userData.moving=true;cogs.push(cog);
@@ -397,8 +397,9 @@ function buildEngines(kit,engine,original,coaches,trim){
     }
     animations.push(builders[spec.model](g,spec,body,band)||null);
     fittings(g,spec.model,band);
-    batch(g);g.visible=false;
+    batch(g);christmas?.engine(g,spec.model);g.visible=false;
   }
+  christmas?.engine(original,trains[0].model);
   for(let i=1;i<trains.length;i++)build(i);
   const lights=[];
   for(const g of models)g.traverse(o=>{
@@ -411,6 +412,7 @@ function buildEngines(kit,engine,original,coaches,trim){
       selected=index;
       const spec=trains[index];
       models.forEach((g,i)=>g.visible=i===index);
+      christmas?.board(engine,spec.model);
       coaches.forEach((m,k)=>m.color.set(spec.coaches?.[k]??spec.color));
       trim.color.set(index===0?0xfff3d7:spec.trim);
     }
