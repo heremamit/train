@@ -12,6 +12,8 @@ At a platform, stop or gate, listen for the number or letter and choose one of t
 - **English** covers A–Z. Listen for the departure and route letters and read the signal letter. At the station, tap the passenger carrying the requested letter or pick the matching button.
 - **हिन्दी** uses the same matching game with 50 Devanagari letters and combinations, including क्ष, त्र, ज्ञ and श्र. The game includes Noto Sans Devanagari for offline use. Each Hindi letter and question is played from recorded audio, so it works without a Hindi voice installed. Tap the repeat button to hear the letter again. See [Hindi audio](assets/hindi.md) for sources and credits.
 
+**Say the letter:** in English and हिन्दी, the signal, traffic light and sky sign questions also show a microphone button next to the three letters. Tap it and say the letter. The game listens in English (en-US) or Hindi (hi-IN) and compares what it heard with the three letters on screen. The right letter counts like tapping its button, another letter asks you to try again, and if nothing matches you can simply say it again. Tap the microphone again to stop listening. The buttons always work too. The microphone only appears in browsers with speech recognition (for example Chrome, Edge and Safari) on a web page, not when `index.html` is opened as a local file. Chrome sends the recording to Google for recognition and needs an internet connection. Single letters, especially Hindi ones, are not always recognised.
+
 In **Settings**, choose a group of three or leave **Auto** selected to practice uncollected tickets first. The last group overlaps the preceding one so every question has three choices.
 
 ## Phonics on the big screen
