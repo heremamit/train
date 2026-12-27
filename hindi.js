@@ -21,6 +21,22 @@ const hindiClips={
   'ध':'dha','प':'pa','फ':'pha','ब':'ba','भ':'bha','म':'ma','य':'ya','र':'ra','ल':'la',
   'व':'va','श':'sha','ष':'ssa','स':'sa','ह':'ha','क्ष':'ksha','त्र':'tra','ज्ञ':'gya'
 };
+// How speech recognition may write a spoken letter besides the letter itself,
+// in Devanagari or Roman script. Consonants also match with a long a (क as का).
+const hindiSpoken={
+  'अ':'a','आ':'aa','इ':'i','ई':'ee ii','उ':'u','ऊ':'oo uu','ऋ':'ri rri रि री','ए':'ay','ऐ':'ai ae',
+  'ओ':'o oh','औ':'au ow','अं':'am an ang अम अन अंग','अः':'ah aha अह अहा','क':'ka kaa','ख':'kha',
+  'ग':'ga gaa','घ':'gha','ङ':'nga','च':'cha chaa','छ':'chha chhaa','ज':'ja jaa','झ':'jha',
+  'ञ':'nya','ट':'ta','ठ':'tha','ड':'da','ढ':'dha','ण':'na','त':'ta','थ':'tha','द':'da','ध':'dha',
+  'न':'na','प':'pa paa','फ':'pha fa','ब':'ba baa','भ':'bha','म':'ma maa','य':'ya yaa','र':'ra raa',
+  'ल':'la laa','व':'va wa','श':'sha','ष':'sha','स':'sa saa','ह':'ha haa','क्ष':'ksha','त्र':'tra',
+  'ज्ञ':'gya gyaa','श्र':'shra'
+};
+function hindiSpokenForms(letter){
+  const forms=[letter,...(hindiSpoken[letter]||'').split(' ').filter(Boolean)];
+  if(/[\u0915-\u0939]$/.test(letter))forms.push(letter+'\u093e');
+  return forms;
+}
 const hindiPrompts={
   platform:[29189,2647,'प्लेटफ़ॉर्म पर यह अक्षर ढूँढो।'],
   gate:[31836,2400,'इस अक्षर वाला गेट चुनो।'],

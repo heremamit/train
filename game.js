@@ -101,6 +101,10 @@
   const state={phase:'home',view:0,leg:0,n:1,s:0,speed:0,elapsed:0,power:2,
     reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,marked:new Set()};
   let world,frame=0,last=0,route=[],messageTime=0,clock=0,chosenView=1;
+  // Children can also say the signal letter aloud. Browsers without speech
+  // recognition, and pages opened as local files, keep only the buttons.
+  const Recognition=location.protocol==='file:'?null:window.SpeechRecognition||window.webkitSpeechRecognition;
+  let recognizer=null,micBlocked=false;
   const trackOrder=[0,1,2];
   const walkingKeys=new Set();
   const inDepot=()=>state.phase==='depot';
@@ -429,7 +433,7 @@
     $('#heading').textContent=title;$('#content').innerHTML=html;
     $('#dismiss').onclick=close;
     $('#dismiss').hidden=locked;panel.oncancel=e=>{if(locked)e.preventDefault()};
-    rolling(0);quiet();if(!panel.open)panel.showModal();
+    rolling(0);quiet();stopListening();if(!panel.open)panel.showModal();
   }
   function close(){panel.close();last=performance.now()}
   const action=(id,text,primary=false)=>'<button id="'+id+'" class="'+(primary?'primary':'glass')+'">'+text+'</button>';
@@ -796,7 +800,7 @@
     $('#ride').classList.toggle('matching',letters()&&state.phase==='count');
   }
   function phase(name){
-    leaveWalk();state.pan=state.tilt=0;
+    leaveWalk();stopListening();state.pan=state.tilt=0;
     state.phase=name;state.elapsed=0;notice('');
     layout();
     $('#destination').textContent=names[state.leg+(name==='platform'?0:1)];
@@ -876,6 +880,12 @@
       }
       button.onclick=()=>answer(item);choices.append(button);
     });
+    if(name==='signal'&&letters()&&Recognition&&!micBlocked){
+      const button=document.createElement('button');button.id='speak';
+      button.innerHTML='<svg><use href="#mic"/></svg>';
+      button.setAttribute('aria-label',hindi()?'अक्षर बोलो':'Say the letter');
+      button.onclick=listenForLetter;choices.append(button);
+    }
     repeat();
   }
   const answerTarget=()=>state.phase==='signal'?state.signal:state.phase==='track'?state.track:state.target;
@@ -936,6 +946,62 @@
       notice(flying()?(signal?'Clear skies!':'Ready for takeoff!'):signal?'Green light!':'All aboard!',1.15);
       if(hindi())sayHindi('correct',item);else say('Yes! '+(letters()?'Letter ':'Number ')+item+'!');
     }
+  }
+  // Ways a recogniser may write an English letter said on its own.
+  const englishSpoken={A:'ay eh hey',B:'be bee bea',C:'see sea si',D:'dee de',E:'ee',F:'ef eff',G:'gee ji jee',
+    H:'aitch age etch each',I:'eye aye ai',J:'jay jae',K:'kay okay ok cay',L:'el ell elle',M:'em am',N:'en in',
+    O:'oh owe',P:'pee pea',Q:'queue cue kyu',R:'are ar our',S:'es ess',T:'tee tea',U:'you yu',V:'vee',
+    W:'doubleu doubleyou',X:'ex eggs',Y:'why wai wye',Z:'zee zed'};
+  const spokenForms=item=>hindi()?hindiSpokenForms(item):[item.toLowerCase(),...englishSpoken[item].split(' ')];
+  // Take the first transcript that names exactly one of the letters on screen.
+  function heardLetter(transcripts){
+    for(const transcript of transcripts){
+      const words=transcript.normalize('NFC').toLowerCase().replace(/[।॥.,!?'"’]/g,' ').split(/\s+/).filter(Boolean);
+      words.push(words.join(''));
+      const matches=state.options.filter(item=>spokenForms(item).some(form=>words.includes(form)));
+      if(matches.length===1)return matches[0];
+    }
+    return null;
+  }
+  function listenForLetter(){
+    if(paused()||state.phase!=='signal'||state.walking)return;
+    // A second tap stops listening.
+    if(recognizer){stopListening();notice('');return}
+    quiet();
+    const r=recognizer=new Recognition(),button=$('#speak');
+    const unheard=()=>hindi()?'सुनाई नहीं दिया, फिर से बोलो':'I didn’t hear you. Try again!';
+    r.lang=hindi()?'hi-IN':'en-US';r.interimResults=false;r.continuous=false;r.maxAlternatives=5;
+    let done=false;
+    const retry=text=>{done=true;notice(text,2.2)};
+    r.onresult=e=>{
+      const item=heardLetter([...e.results[0]].map(a=>a.transcript));
+      if(item==null)return retry(hindi()?'समझ नहीं आया, फिर से बोलो':'I didn’t catch that. Say it again!');
+      done=true;notice('');answer(item);
+    };
+    r.onerror=e=>{
+      if(e.error==='aborted'){done=true;return}
+      if(e.error==='not-allowed'||e.error==='service-not-allowed'){
+        micBlocked=true;$('#speak')?.remove();
+        return retry(hindi()?'माइक की अनुमति नहीं मिली':'Microphone not allowed');
+      }
+      retry(e.error==='network'?(hindi()?'बोलने के लिए इंटरनेट चाहिए':'Speaking needs the internet'):unheard());
+    };
+    r.onend=()=>{
+      if(recognizer===r)recognizer=null;
+      button?.classList.remove('listening');
+      if(!done&&state.phase==='signal')notice(unheard(),2.2);
+      wake();
+    };
+    try{r.start();button?.classList.add('listening');notice(hindi()?'बोलो…':'Listening…',8)}
+    catch{recognizer=null}
+  }
+  function stopListening(){
+    const r=recognizer;recognizer=null;
+    if(!r)return;
+    r.onresult=r.onerror=r.onend=null;
+    try{r.abort()}catch{}
+    $('#speak')?.classList.remove('listening');
+    wake();
   }
   function countPassenger(e){
     if(state.phase!=='count'||paused())return;
